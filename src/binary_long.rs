@@ -29,7 +29,7 @@ macro_rules! impl_binary_long {
                 $zero_div_fn()
             }
             if duo < div {
-                return (0, duo)
+                return (0, duo);
             }
 
             // There are many variations of binary division algorithm that could be used. This
@@ -431,7 +431,7 @@ macro_rules! impl_binary_long {
             let mut i = shl;
             loop {
                 if i == 0 {
-                    break
+                    break;
                 }
                 i -= 1;
                 // shift left 1 and subtract
@@ -616,5 +616,5 @@ macro_rules! impl_binary_long {
             }
             (quo, rem)
         }
-    }
+    };
 }

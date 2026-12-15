@@ -86,7 +86,7 @@ macro_rules! impl_normalization_shift {
                     // narrow down bisection
                     lvl >>= 1;
                     if lvl == 0 {
-                        break
+                        break;
                     }
                 }
             }
@@ -102,5 +102,5 @@ macro_rules! impl_normalization_shift {
             */
             shl
         }
-    }
+    };
 }
