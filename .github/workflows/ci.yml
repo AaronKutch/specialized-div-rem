@@ -20,14 +20,13 @@ jobs:
           rustup default nightly
           rustup target add riscv32i-unknown-none-elf
       - name: Run test suite
-        # The `riscv32i` build is needed to actually detect if the crate is no_std.
-        # The `-p triple_arena` builds are so that the testcrate isn't always activating flags
-        # Note that the test crate has a serde_support flag
         run: |
-          cargo b --target=riscv32i-unknown-none-elf -p no_std_test
+          cargo b --target=riscv32i-unknown-none-elf --no-default-features --features implement,asm
           cargo t
+          cargo test --no-default-features --features implement,std
           cargo t --release
-          cargo bench
+          cargo test --benches
+          cargo doc --no-deps
 
   msrv_build:
     name: MSRV build
@@ -71,5 +70,4 @@ jobs:
           rustup component add clippy
       - name: Run `cargo clippy`
         run: |
-          cargo clippy --all --all-targets --all-features -- -D clippy::all
-          cargo clippy --all --all-targets --no-default-features -- -D clippy::all
+          cargo clippy --all-targets --all-features -- -D clippy::all

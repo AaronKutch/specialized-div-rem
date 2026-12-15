@@ -57,7 +57,7 @@ macro_rules! impl_delegate {
 
                         // We can calculate the normalization shift using only `$uX` size functions.
                         // If we calculated the normalization shift using
-                        // `$half_normalization_shift(duo_hi, div_lo false)`, it would break the
+                        // `$half_normalization_shift(duo_hi, div_lo, false)`, it would break the
                         // assumption the function has that the first argument is more than the
                         // second argument. If the arguments are switched, the assumption holds true
                         // since `duo_hi < div_lo`.

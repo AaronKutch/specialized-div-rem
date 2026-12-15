@@ -61,16 +61,14 @@
           cargo-llvm-cov
         ];
 
-        # NOTE: `packages` is the field for things that just need to be on the `PATH`,
-        # `buildInputs` is for libraries that get linked against. There is no `pkg-config` or
-        # `hardeningDisable` because nothing in the dependency tree compiles any C.
         mkShell = rust: pkgs.mkShell { packages = [ rust ] ++ commonTools; };
       in
       {
         devShells = {
+          default = mkShell rust-nightly;
           msrv = mkShell rust-msrv;
           nightly = mkShell rust-nightly;
-          # nightly plus AVR and MSP430 cross tools
+          # nightly plus AVR cross tools
           avr = pkgs.mkShell { packages = [ rust-nightly ] ++ commonTools ++ avrTools; };
         };
 

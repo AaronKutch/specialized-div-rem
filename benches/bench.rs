@@ -1,7 +1,8 @@
 #![feature(test)]
 
 extern crate test;
-use rand::prelude::*;
+use rand::RngExt;
+use star_rng::StarRng;
 use test::{Bencher, black_box};
 
 use specialized_div_rem::*;
@@ -20,8 +21,7 @@ pub fn i128_div_rem_std(duo: i128, div: i128) -> (i128, i128) {
     (duo / div, duo % div)
 }
 
-/// This macro can create multiple benchmarking functions that run 8 pairs of random integers
-/// through a division function. Two masks are applied to `duo` and `div` for testing different
+/// This macro can create multiple benchmarking functions. Two masks are applied to `duo` and `div` for testing different
 /// ranges of integers.
 macro_rules! bencher {
     (
@@ -38,13 +38,24 @@ macro_rules! bencher {
         $(
             #[bench]
             fn $test_name(bencher: &mut Bencher) {
-                let n = $ty::MAX.count_ones();
-                let lhs = random::<$ty>() & ($ty::MAX >> (n - $arg0_sb));
-                let mut rhs = random::<$ty>() & ($ty::MAX >> (n - $arg1_sb));
-                if rhs == 0 {
-                    rhs = 1;
-                }
+                let mut rng = StarRng::new(0);
                 bencher.iter(|| {
+                    let n = $ty::MAX.count_ones();
+                    // always clears the sign bit of signed types, but we negate them randomly below
+                    let mut lhs = rng.random::<$ty>() & ($ty::MAX >> (n - $arg0_sb));
+                    let mut rhs = rng.random::<$ty>() & ($ty::MAX >> (n - $arg1_sb));
+                    if rhs == 0 {
+                        rhs = 1;
+                    }
+                    if $ty::MIN != 0 {
+                        // for signed types
+                        if rng.next_bool() {
+                            lhs = lhs.wrapping_neg();
+                        }
+                        if rng.next_bool() {
+                            rhs = rhs.wrapping_neg();
+                        }
+                    }
                     black_box($fn_div_rem(black_box(lhs), black_box(rhs)))
                 })
             }
@@ -54,12 +65,15 @@ macro_rules! bencher {
 
 #[bench]
 fn u128_div_128_64_asymmetric(bencher: &mut Bencher) {
-    let lhs = random::<u128>();
-    let mut rhs = random::<u128>() & (u128::MAX >> 64);
-    if rhs == 0 {
-        rhs = 1;
-    }
-    bencher.iter(|| black_box(u128_div_asymmetric(black_box(lhs), black_box(rhs))))
+    let mut rng = StarRng::new(0);
+    bencher.iter(|| {
+        let lhs = rng.random::<u128>();
+        let mut rhs = rng.random::<u128>() & (u128::MAX >> 64);
+        if rhs == 0 {
+            rhs = 1;
+        }
+        black_box(u128_div_asymmetric(black_box(lhs), black_box(rhs)))
+    })
 }
 
 // These simulate the most common cases

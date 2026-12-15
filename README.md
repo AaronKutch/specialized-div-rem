@@ -12,14 +12,14 @@ This crate provides the algorithms, tests, and benchmarks for four different div
   possible
 - The `_trifecta` functions designed for dividing integers larger than the largest hardware division
   a CPU supports. These become efficient for 128 bit divisions, for both CPUs with and without
-  hardware dividers. Note that this function depends upon fast multpliers, such that `_delegate` can
+  hardware dividers. Note that this function depends upon fast multipliers, such that `_delegate` can
   outperform this function even with hardware dividers in some cases.
 - The `_asymmetric` functions similar to the `_trifecta` functions, except optimized for CPUs with
   an asymmetric sized hardware division function such as x86_64's division instruction
 
 Without any default features on, this crate is in `no_std` mode and only exports macros. When the
 `implement` and `std` flags are on, this crate uses its macros to implement a wide arrangement of
-division functions for usage in tests and benchmarks. Note that setting the the `asm` feature flag
+division functions for usage in tests and benchmarks. Note that setting the `asm` feature flag
 is absolutely required for `_asymmetric` to work efficiently.
 
 Most division algorithms end up doing most of the work to get both the quotient and remainder, which
@@ -38,7 +38,7 @@ the remainder (so it works as both the dividend and the remainder).
 When running `cargo bench` on this library with default features, it runs division operations on
 random numbers masked to benchmark different ranges of dividends and divisors.
 
-The names of the benchmarks specify 4 things:
+The names of the benchmarks specify 3 things:
 
     - the type of integer being operated on
     - the size of the numbers being entered (specifically, how many lower bits of the random integer
@@ -47,74 +47,43 @@ The names of the benchmarks specify 4 things:
       the `_std` benches.
 
 For example, the `u128_div_rem_96_70_asymmetric` benchmark tests how long it takes to find the
-quotients and remainders of i128 random integers with the top 128 - 96 = 32 bits zeroed, divided
+quotients and remainders of u128 random integers with the top 128 - 96 = 32 bits zeroed, divided
 by a u128 random integer with the top 128 - 70 = 58 bits zeroed, using the asymmetric algorithm.
 
-Benchmark from Rust 1.46.0-nightly (8ac1525e0 2020-07-07) on an Intel i3-3240 before inclusion in compiler-builtins:
+Benchmark from Rustup 1.102.0-nightly (064405c5f 2026-12-02) on an Intel i7-13700H
+```text
+test i128_div_rem_96_32_asymmetric   ... bench:          24.06 ns/iter (+/- 1.14)
+test i128_div_rem_96_32_delegate     ... bench:          83.42 ns/iter (+/- 1.89)
+test i128_div_rem_96_32_std          ... bench:          25.07 ns/iter (+/- 1.11)
+test i128_div_rem_96_32_trifecta     ... bench:          25.75 ns/iter (+/- 1.58)
+test u128_div_128_64_asymmetric      ... bench:          15.88 ns/iter (+/- 0.52)
+test u128_div_rem_120_120_asymmetric ... bench:          16.71 ns/iter (+/- 0.64)
+test u128_div_rem_120_120_delegate   ... bench:          21.55 ns/iter (+/- 0.58)
+test u128_div_rem_120_120_std        ... bench:          15.92 ns/iter (+/- 1.26)
+test u128_div_rem_120_120_trifecta   ... bench:          20.94 ns/iter (+/- 1.08)
+test u128_div_rem_128_64_asymmetric  ... bench:          17.20 ns/iter (+/- 0.45)
+test u128_div_rem_128_64_delegate    ... bench:         251.69 ns/iter (+/- 2.37)
+test u128_div_rem_128_64_std         ... bench:          16.43 ns/iter (+/- 2.37)
+test u128_div_rem_128_64_trifecta    ... bench:          39.02 ns/iter (+/- 0.98)
+test u128_div_rem_128_8_asymmetric   ... bench:          15.90 ns/iter (+/- 0.22)
+test u128_div_rem_128_8_delegate     ... bench:          17.48 ns/iter (+/- 1.04)
+test u128_div_rem_128_8_std          ... bench:          14.72 ns/iter (+/- 0.29)
+test u128_div_rem_128_8_trifecta     ... bench:          18.29 ns/iter (+/- 2.02)
+test u128_div_rem_128_96_asymmetric  ... bench:          16.81 ns/iter (+/- 0.72)
+test u128_div_rem_128_96_delegate    ... bench:         135.53 ns/iter (+/- 1.93)
+test u128_div_rem_128_96_std         ... bench:          15.78 ns/iter (+/- 2.25)
+test u128_div_rem_128_96_trifecta    ... bench:          28.89 ns/iter (+/- 1.04)
+test u128_div_rem_96_32_asymmetric   ... bench:          17.13 ns/iter (+/- 0.38)
+test u128_div_rem_96_32_delegate     ... bench:          75.11 ns/iter (+/- 1.90)
+test u128_div_rem_96_32_std          ... bench:          16.35 ns/iter (+/- 0.36)
+test u128_div_rem_96_32_trifecta     ... bench:          17.83 ns/iter (+/- 2.29)
+test u128_div_rem_96_70_asymmetric   ... bench:          16.74 ns/iter (+/- 0.53)
+test u128_div_rem_96_70_delegate     ... bench:         112.89 ns/iter (+/- 2.42)
+test u128_div_rem_96_70_std          ... bench:          15.83 ns/iter (+/- 1.81)
+test u128_div_rem_96_70_trifecta     ... bench:          18.44 ns/iter (+/- 1.22)
 ```
-test i128_div_rem_96_32_asymmetric   ... bench:          29 ns/iter (+/- 0)
-test i128_div_rem_96_32_delegate     ... bench:          32 ns/iter (+/- 5)
-test i128_div_rem_96_32_std          ... bench:         203 ns/iter (+/- 3)
-test i128_div_rem_96_32_trifecta     ... bench:          33 ns/iter (+/- 0)
-test u128_div_rem_120_120_asymmetric ... bench:          21 ns/iter (+/- 0)
-test u128_div_rem_120_120_delegate   ... bench:          16 ns/iter (+/- 0)
-test u128_div_rem_120_120_std        ... bench:          24 ns/iter (+/- 2)
-test u128_div_rem_120_120_trifecta   ... bench:          14 ns/iter (+/- 0)
-test u128_div_rem_128_64_asymmetric  ... bench:          37 ns/iter (+/- 1)
-test u128_div_rem_128_64_delegate    ... bench:          86 ns/iter (+/- 7)
-test u128_div_rem_128_64_std         ... bench:         218 ns/iter (+/- 62)
-test u128_div_rem_128_64_trifecta    ... bench:          61 ns/iter (+/- 1)
-test u128_div_rem_128_8_asymmetric   ... bench:          30 ns/iter (+/- 0)
-test u128_div_rem_128_8_delegate     ... bench:          31 ns/iter (+/- 2)
-test u128_div_rem_128_8_std          ... bench:         371 ns/iter (+/- 2)
-test u128_div_rem_128_8_trifecta     ... bench:          34 ns/iter (+/- 0)
-test u128_div_rem_128_96_asymmetric  ... bench:          41 ns/iter (+/- 0)
-test u128_div_rem_128_96_delegate    ... bench:          55 ns/iter (+/- 4)
-test u128_div_rem_128_96_std         ... bench:         119 ns/iter (+/- 0)
-test u128_div_rem_128_96_trifecta    ... bench:          43 ns/iter (+/- 1)
-test u128_div_rem_96_32_asymmetric   ... bench:          27 ns/iter (+/- 0)
-test u128_div_rem_96_32_delegate     ... bench:          54 ns/iter (+/- 1)
-test u128_div_rem_96_32_std          ... bench:         212 ns/iter (+/- 2)
-test u128_div_rem_96_32_trifecta     ... bench:          33 ns/iter (+/- 0)
-test u128_div_rem_96_70_asymmetric   ... bench:          21 ns/iter (+/- 0)
-test u128_div_rem_96_70_delegate     ... bench:          46 ns/iter (+/- 0)
-test u128_div_rem_96_70_std          ... bench:          97 ns/iter (+/- 0)
-test u128_div_rem_96_70_trifecta     ... bench:          24 ns/iter (+/- 0)
 (the rest of the benchmarks are not included here, because the 64 bit hardware divisions are always
 faster than the algorithms)
-```
-And from Rust 1.102.0-nightly (064405c5f 2026-12-02) on an Intel i7-13700H
-```
-test i128_div_rem_96_32_asymmetric   ... bench:           7.94 ns/iter (+/- 0.09)
-test i128_div_rem_96_32_delegate     ... bench:           9.26 ns/iter (+/- 0.08)
-test i128_div_rem_96_32_std          ... bench:           9.25 ns/iter (+/- 0.04)
-test i128_div_rem_96_32_trifecta     ... bench:           9.79 ns/iter (+/- 0.16)
-test u128_div_128_64_asymmetric      ... bench:           6.08 ns/iter (+/- 0.01)
-test u128_div_rem_120_120_asymmetric ... bench:           8.98 ns/iter (+/- 0.02)
-test u128_div_rem_120_120_delegate   ... bench:           7.93 ns/iter (+/- 0.03)
-test u128_div_rem_120_120_std        ... bench:           8.72 ns/iter (+/- 0.14)
-test u128_div_rem_120_120_trifecta   ... bench:           8.48 ns/iter (+/- 0.07)
-test u128_div_rem_128_64_asymmetric  ... bench:           7.93 ns/iter (+/- 0.02)
-test u128_div_rem_128_64_delegate    ... bench:          48.71 ns/iter (+/- 0.23)
-test u128_div_rem_128_64_std         ... bench:           7.14 ns/iter (+/- 0.03)
-test u128_div_rem_128_64_trifecta    ... bench:          15.40 ns/iter (+/- 0.13)
-test u128_div_rem_128_8_asymmetric   ... bench:           8.20 ns/iter (+/- 0.07)
-test u128_div_rem_128_8_delegate     ... bench:           9.25 ns/iter (+/- 0.07)
-test u128_div_rem_128_8_std          ... bench:           7.41 ns/iter (+/- 0.10)
-test u128_div_rem_128_8_trifecta     ... bench:          10.05 ns/iter (+/- 0.09)
-test u128_div_rem_128_96_asymmetric  ... bench:           8.99 ns/iter (+/- 0.05)
-test u128_div_rem_128_96_delegate    ... bench:          22.89 ns/iter (+/- 0.49)
-test u128_div_rem_128_96_std         ... bench:           8.70 ns/iter (+/- 0.08)
-test u128_div_rem_128_96_trifecta    ... bench:          10.31 ns/iter (+/- 0.07)
-test u128_div_rem_96_32_asymmetric   ... bench:           8.19 ns/iter (+/- 0.03)
-test u128_div_rem_96_32_delegate     ... bench:           9.25 ns/iter (+/- 0.06)
-test u128_div_rem_96_32_std          ... bench:           7.13 ns/iter (+/- 0.03)
-test u128_div_rem_96_32_trifecta     ... bench:           9.78 ns/iter (+/- 0.05)
-test u128_div_rem_96_70_asymmetric   ... bench:           8.98 ns/iter (+/- 0.04)
-test u128_div_rem_96_70_delegate     ... bench:          18.37 ns/iter (+/- 0.31)
-test u128_div_rem_96_70_std          ... bench:           8.69 ns/iter (+/- 0.05)
-test u128_div_rem_96_70_trifecta     ... bench:          10.31 ns/iter (+/- 0.06)
-```
 
 #### License
 

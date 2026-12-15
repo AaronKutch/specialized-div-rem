@@ -28,11 +28,16 @@ no_lz = []
 std = []
 
 [dev-dependencies]
-# for random numbers in benchmarks
-rand = "0.8"
+rand = "0.10"
+star_rng = "0.3"
 
 [profile.test]
-# We want to check that no debug assertions are broken. Testing with `opt-level = 0` optimization is
-# completely impractical however.
 opt-level = 3
-debug-assertions = true
+
+[[test]]
+name = "test"
+required-features = ["implement"]
+
+[[bench]]
+name = "bench"
+required-features = ["implement"]

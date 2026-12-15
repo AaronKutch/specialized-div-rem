@@ -30,8 +30,8 @@ test *ARGS:
 
 test_all:
   {{cargo}} sort -cw
-  {{cargo}} doc --no-deps --all-features
-  {{cargo}} nextest run
+  {{cargo}} doc --no-deps
+  {{cargo}} nextest run --no-default-features --features implement,std
   {{cargo}} nextest run --all-features
   {{cargo}} machete
 

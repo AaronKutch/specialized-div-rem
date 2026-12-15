@@ -4,7 +4,7 @@ macro_rules! impl_normalization_shift {
     (
         $name:ident, // name of the normalization shift function
         // boolean for if `$uX::leading_zeros` should be used (if an architecture does not have a
-        // hardware instruction for `usize::leading_zeros`, then this should be `true`)
+        // hardware instruction for `usize::leading_zeros`, then this should be `false`)
         $use_lz:ident,
         $n:tt, // the number of bits in a $iX or $uX
         $uX:ident, // unsigned integer type for the inputs of `$name`

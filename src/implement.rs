@@ -31,13 +31,13 @@ unsafe fn u64_by_u32_div_rem(duo: u64, div: u32) -> (u32, u32) {
     let quo: u32;
     let rem: u32;
     unsafe {
-        // divides the combined registers rdx:rax (`duo` is split into two 32 bit parts to do this)
-        // by `div`. The quotient is stored in rax and the remainder in rdx.
+        // divides the combined registers edx:eax (`duo` is split into two 32 bit parts to do this)
+        // by `div`. The quotient is stored in eax and the remainder in edx.
         core::arch::asm!(
             "div {0}",
             in(reg) div,
-            inlateout("rax") duo_lo => quo,
-            inlateout("rdx") duo_hi => rem,
+            inlateout("eax") duo_lo => quo,
+            inlateout("edx") duo_hi => rem,
             options(pure, nomem, nostack)
         );
     }
@@ -82,26 +82,52 @@ unsafe fn u128_by_u64_div_rem(duo: u128, div: u64) -> (u64, u64) {
     (quo, rem)
 }
 
-// The `B` extension on RISC-V determines if a CLZ assembly instruction exists
-#[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
-const USE_LZ: bool = cfg!(target_feature = "b");
+const USE_LZ: bool = {
+    if cfg!(target_arch = "arm") {
+        if cfg!(target_feature = "thumb-mode") {
+            // ARM thumb targets have CLZ instructions if the instruction set of ARMv6T2 is
+            // supported. This is needed to successfully differentiate between targets like
+            // `thumbv8.base` and `thumbv8.main`.
+            cfg!(target_feature = "v6t2")
+        } else {
+            // Regular ARM targets have CLZ instructions if the ARMv5TE instruction set is
+            // supported. Technically, ARMv5T was the first to have CLZ, but the "v5t" target
+            // feature does not seem to work.
+            cfg!(target_feature = "v5te")
+        }
+    } else if cfg!(target_arch = "xtensa") {
+        //  NSAU instruction
+        cfg!(target_feature = "nsa")
+    } else if cfg!(any(target_arch = "sparc", target_arch = "sparc64")) {
+        // LZD or LZCNT on SPARC only exists for the VIS 3 extension and later.
+        //cfg!(target_feature = "vis3") // FIXME when stabilized
+        true
+    } else if cfg!(any(target_arch = "riscv32", target_arch = "riscv64")) {
+        // The 'Zbb' Basic Bit-Manipulation extension on RISC-V
+        // determines if a CLZ assembly instruction exists
+        cfg!(target_feature = "zbb")
+    } else if cfg!(any(
+        target_arch = "loongarch32",
+        target_arch = "loongarch64"
+    )) {
+        // The '32s' 32-bit standard feature on LoongArch
+        // determines if a CLZ assembly instruction exists
+        cfg!(target_feature = "32s")
+    } else if cfg!(any(
+        target_arch = "avr",
+        target_arch = "msp430",
+        // LLVM does not use the 68020+ `BFFFO`
+        target_arch = "m68k",
+    )) {
+        false
+    } else {
+        // The MIPS and eBPF cases are too weird to configure around if you
+        // look into the details
 
-#[cfg(target_arch = "arm")]
-const USE_LZ: bool = if cfg!(target_feature = "thumb-mode") {
-    // ARM thumb targets have CLZ instructions if the instruction set of ARMv6T2 is supported. This
-    // is needed to successfully differentiate between targets like `thumbv8.base` and
-    // `thumbv8.main`.
-    cfg!(target_feature = "v6t2")
-} else {
-    // Regular ARM targets have CLZ instructions if the ARMv5TE instruction set is supported.
-    // Technically, ARMv5T was the first to have CLZ, but the "v5t" target feature does not seem to
-    // work.
-    cfg!(target_feature = "v5te")
+        // Assume the ideal case by default.
+        true
+    }
 };
-
-// All other targets Rust supports have CLZ instructions
-#[cfg(not(any(target_arch = "arm", target_arch = "riscv32", target_arch = "riscv64")))]
-const USE_LZ: bool = true;
 
 impl_normalization_shift!(u8_normalization_shift, USE_LZ, 8, u8, i8,);
 impl_normalization_shift!(u16_normalization_shift, USE_LZ, 16, u16, i16,);
@@ -112,7 +138,7 @@ impl_normalization_shift!(u64_normalization_shift, USE_LZ, 64, u64, i64,);
 // `/` and `%` builtin operators is that allows using different algorithms for the half
 // division instead of just the default.
 //
-// One result of benchmarking is that, when hardware division is not availiable and the u64 divisions
+// One result of benchmarking is that, when hardware division is not available and the u64 divisions
 // require a `u32_div_rem_binary_long` half sized division, the fastest algorithm is the
 // `u64_div_rem_delegate` algorithm. When the u128 sized divisions in turn use
 // `u64_div_rem_delegate` as their half sized division, the fastest algorithm is

@@ -201,7 +201,7 @@ macro_rules! impl_trifecta {
                 // value of `duo_sig_n` is `2^n - 1`. Substituting reveals `2^n - 1 < 2^n + 2^n_h`.
                 // Thus,
                 // 11. `duo_sig_n / div_sig_n == duo_sig_n / (div_sig_n + 1)` or
-                //     `(duo_sig_n / div_sig_n) - 1` == duo_sig_n / (div_sig_n + 1)`
+                //     `(duo_sig_n / div_sig_n) - 1 == duo_sig_n / (div_sig_n + 1)`
                 //
                 // Combining both (10) and (11), we know that
                 // `quo - 1 <= duo_sig_n / (div_sig_n + 1) <= true_quo
@@ -399,7 +399,7 @@ macro_rules! impl_trifecta {
                     }
                 }
 
-                // This can only happen if `div_sd < n` (because of previous "quo = 0 or 1"
+                // This can only happen if `div_sb < n` (because of previous "quo = 0 or 1"
                 // branches), but it is not worth it to unroll further.
                 if n <= duo_lz {
                     // simple division and addition

@@ -113,10 +113,10 @@ macro_rules! impl_binary_long {
             //   `shl == 0` branch. This check is strong enough to prevent set bits of `pow` and
             //   `div` from being shifted off the end. This check also only occurs on half of steps
             //   on average, since it is behind the `(sub as $iX) >= 0` branch.
-            // - `shl` is now not needed by any aspect of of the loop and thus only 3 variables are
+            // - `shl` is now not needed by any aspect of the loop and thus only 3 variables are
             //   being updated between steps
             //
-            // There are many variations of this algorithm, but this encompases the largest number
+            // There are many variations of this algorithm, but this encompasses the largest number
             // of architectures and does not rely on carry flags, add-with-carry, or SWAR
             // complications to be decently fast.
             /*
@@ -155,10 +155,11 @@ macro_rules! impl_binary_long {
 
             /*
             // Perform one binary long division step on the already normalized arguments, because
-            // the main. Note that this does a full normalization since the central loop needs
-            // `duo.leading_zeros()` to be at least 1 more than `div.leading_zeros()`. The original
-            // variation only did normalization to the nearest 4 steps, but this makes handling edge
-            // cases much harder. We do a full normalization and perform a binary long division
+            // the main loop needs the sign bit. Note that this does a full normalization since the
+            // central loop needs `duo.leading_zeros()` to be at least 1 more than
+            // `div.leading_zeros()`. The original variation only did normalization to the nearest 4
+            // steps, but this makes handling edge cases much harder. We do a full normalization and
+            // perform a binary long division
             // step. In the edge case where the msbs of `duo` and `div` are set, it clears the msb
             // of `duo`, then the edge case handler shifts `div` right and does another long
             // division step to always insure `duo.leading_zeros() + 1 >= div.leading_zeros()`.
@@ -286,7 +287,7 @@ macro_rules! impl_binary_long {
             //
             // 1 is subtracted from `div`. I will differentiate the `shl` part of `div` and the
             // quotient part of `duo` with `^`s.
-            // chars.
+            //
             //     div:0b00110000
             //               ^^^^
             //   +     0b11111111
@@ -327,7 +328,7 @@ macro_rules! impl_binary_long {
             // ________________
             //       0b00101110
             //              ^^^
-            // `duo` is now back in the `duo_shl1` state it was at in the the third step, with an
+            // `duo` is now back in the `duo_shl1` state it was at in the third step, with an
             // unset quotient bit.
             //
             // final step (`shl` was 4, so exactly 4 steps must be taken)
@@ -443,7 +444,7 @@ macro_rules! impl_binary_long {
             // unpack
             return ((duo & mask) | quo, duo >> shl);
 
-            // miscellanious binary long division algorithms that might be better for specific
+            // miscellaneous binary long division algorithms that might be better for specific
             // architectures
 
             // Another kind of long division uses an interesting fact that `div` and `pow` can be
