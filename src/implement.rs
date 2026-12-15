@@ -1,6 +1,3 @@
-// TODO: when `unsafe_block_in_unsafe_fn` is stabilized, remove this
-#![allow(unused_unsafe)]
-
 fn zero_div_fn() -> ! {
     panic!("attempt to divide by zero")
 }

@@ -12,10 +12,10 @@ alias t := test
 
 quick:
   {{cargo}} fmt
-  {{cargo}} clippy --all --all-targets --all-features -- -D clippy::all
+  {{cargo}} clippy --all --all-targets -- -D clippy::all
 
 fix *ARGS:
-  {{cargo}} clippy --fix --all --all-targets --all-features {{ARGS}} -- -D clippy::all
+  {{cargo}} clippy --fix --all --all-targets {{ARGS}} -- -D clippy::all
 
 fmt:
   {{cargo}} sort -w
@@ -26,7 +26,7 @@ check:
   {{cargo}} clippy --all --all-targets -- -D clippy::all
 
 test *ARGS:
-  {{cargo}} nextest run --all-features {{ARGS}}
+  {{cargo}} nextest run {{ARGS}}
 
 test_all:
   {{cargo}} sort -cw
@@ -35,11 +35,8 @@ test_all:
   {{cargo}} nextest run --all-features
   {{cargo}} machete
 
-miri *ARGS:
-  MIRIFLAGS="-Zmiri-tree-borrows -Zmiri-strict-provenance" {{cargo}} miri test --all-features {{ARGS}}
-
 bench *ARGS:
-  {{cargo}} bench -p testcrate --features=alloc {{ARGS}}
+  {{cargo}} bench {{ARGS}}
 
 doc *ARGS:
   {{cargo}} doc --open {{ARGS}}
