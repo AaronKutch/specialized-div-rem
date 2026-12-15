@@ -101,8 +101,10 @@ const USE_LZ: bool = {
         cfg!(target_feature = "nsa")
     } else if cfg!(any(target_arch = "sparc", target_arch = "sparc64")) {
         // LZD or LZCNT on SPARC only exists for the VIS 3 extension and later.
-        //cfg!(target_feature = "vis3") // FIXME when stabilized
-        true
+
+        // TODO this is an LLVM code generation feature that may be added in the future
+        //cfg!(target_feature = "vis3")
+        false
     } else if cfg!(any(target_arch = "riscv32", target_arch = "riscv64")) {
         // The 'Zbb' Basic Bit-Manipulation extension on RISC-V
         // determines if a CLZ assembly instruction exists
