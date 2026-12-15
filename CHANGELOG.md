@@ -2,7 +2,7 @@
 
 ## [2.0.0] - 2026-12-15
 ### Crate
-- MSRV 1.88
+- MSRV 1.91
 
 ### Changes
 - Fixed many typos

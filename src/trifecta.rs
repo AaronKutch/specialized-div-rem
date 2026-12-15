@@ -27,19 +27,6 @@ macro_rules! impl_trifecta {
             // division for small divisors, the two possibility algorithm for large divisors, and an
             // undersubtracting long division algorithm for intermediate cases.
 
-            // This replicates `carrying_mul` (rust-lang rfc #2417). LLVM correctly optimizes this
-            // to use a widening multiply to 128 bits on the relevant architectures.
-            fn carrying_mul(lhs: $uX, rhs: $uX) -> ($uX, $uX) {
-                let tmp = (lhs as $uD).wrapping_mul(rhs as $uD);
-                (tmp as $uX, (tmp >> ($n_h * 2)) as $uX)
-            }
-            fn carrying_mul_add(lhs: $uX, mul: $uX, add: $uX) -> ($uX, $uX) {
-                let tmp = (lhs as $uD)
-                    .wrapping_mul(mul as $uD)
-                    .wrapping_add(add as $uD);
-                (tmp as $uX, (tmp >> ($n_h * 2)) as $uX)
-            }
-
             // the number of bits in a $uX
             let n = $n_h * 2;
 
@@ -220,11 +207,11 @@ macro_rules! impl_trifecta {
                 let quo = $half_division(duo_sig_n, div_sig_n).0;
 
                 // The larger `quo` value can overflow `$uD` in the right circumstances. This is a
-                // manual `carrying_mul_add` with overflow checking.
+                // `$uX` by `$uD` multiplication with overflow checking.
                 let div_lo = div as $uX;
                 let div_hi = (div >> n) as $uX;
-                let (tmp_lo, carry) = carrying_mul(quo, div_lo);
-                let (tmp_hi, overflow) = carrying_mul_add(quo, div_hi, carry);
+                let (tmp_lo, carry) = quo.carrying_mul(div_lo, 0);
+                let (tmp_hi, overflow) = quo.carrying_mul(div_hi, carry);
                 let tmp = (tmp_lo as $uD) | ((tmp_hi as $uD) << n);
                 if (overflow != 0) || (duo < tmp) {
                     return (
@@ -354,10 +341,10 @@ macro_rules! impl_trifecta {
                     let div_lo = div as $uX;
                     let div_hi = (div >> n) as $uX;
 
-                    let (tmp_lo, carry) = carrying_mul(quo_part, div_lo);
+                    let (tmp_lo, carry) = quo_part.carrying_mul(div_lo, 0);
                     // The undersubtracting long division algorithm has already run once, so
                     // overflow beyond `$uD` bits is not possible here
-                    let (tmp_hi, _) = carrying_mul_add(quo_part, div_hi, carry);
+                    let (tmp_hi, _) = quo_part.carrying_mul(div_hi, carry);
                     let tmp = (tmp_lo as $uD) | ((tmp_hi as $uD) << n);
 
                     if duo < tmp {

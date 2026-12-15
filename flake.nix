@@ -46,7 +46,7 @@
         rust-msrv =
           (fenix-pkgs.toolchainOf {
             channel = msrv;
-            sha256 = "sha256-Qxt8XAuaUR2OMdKbN4u8dBJOhSHxS+uS06Wl9+flVEk=";
+            sha256 = "sha256-SDu4snEWjuZU475PERvu+iO50Mi39KVjqCeJeNvpguU=";
           }).minimalToolchain;
 
         commonTools = with pkgs; [
