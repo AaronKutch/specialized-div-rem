@@ -59,6 +59,22 @@ macro_rules! test {
                     }
                 }
 
+                // test divide-by-zero saturation cases
+                assert_eq!($unsigned_name(0, 0), (0, 0));
+                assert_eq!($unsigned_name(1, 0), ($uX::MAX, 1));
+                assert_eq!($unsigned_name(7, 0), ($uX::MAX, 7));
+                assert_eq!($unsigned_name($uX::MAX, 0), ($uX::MAX, $uX::MAX));
+                assert_eq!($signed_name($iX::MIN, 0), ($iX::MIN, $iX::MIN));
+                assert_eq!($signed_name(-7, 0), ($iX::MIN, -7));
+                assert_eq!($signed_name(-1, 0), ($iX::MIN, -1));
+                assert_eq!($signed_name(0, 0), (0, 0));
+                assert_eq!($signed_name(1, 0), ($iX::MAX, 1));
+                assert_eq!($signed_name(7, 0), ($iX::MAX, 7));
+                assert_eq!($signed_name($iX::MAX, 0), ($iX::MAX, $iX::MAX));
+
+                // the corner case works as it should
+                assert_eq!($signed_name($iX::MIN, -1), ($iX::MIN, 0));
+
                 // Brute force fuzzer that checks all possible single continuous strings of ones
                 // (e.x. 0b00111000, 0b11110000, 0b01111110). This test is critical for finding
                 // corner cases that the randomized fuzzer may miss.
@@ -136,23 +152,6 @@ macro_rules! test {
                         assert_invariants(lhs, rhs);
                     }
                 }
-            }
-        )+
-    }
-}
-
-/// Creates test functions for asserting that division by zero causes a panic
-#[macro_export]
-macro_rules! test_div_by_zero {
-    (
-        // list of tuples of the test name and function name
-        $($test_name:ident, $fn:ident);+;
-    ) => {
-        $(
-            #[test]
-            #[should_panic]
-            fn $test_name() {
-                $fn(1, 0);
             }
         )+
     }

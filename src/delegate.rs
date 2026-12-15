@@ -7,7 +7,7 @@ macro_rules! impl_delegate {
     (
         $unsigned_name:ident, // name of the unsigned division function
         $signed_name:ident, // name of the signed division function
-        $zero_div_fn:ident, // function called when division by zero is attempted
+        $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $half_normalization_shift:ident, // function for finding the normalization shift of $uX
         $half_division:ident, // function for division of a $uX by a $uX
         $n_h:expr, // the number of bits in $iH or $uH
@@ -38,7 +38,10 @@ macro_rules! impl_delegate {
             let div_hi = (div >> n) as $uX;
 
             match (div_lo == 0, div_hi == 0, duo_hi == 0) {
-                (true, true, _) => $zero_div_fn(),
+                (true, true, _) => {
+                    let quo = if duo == 0 { 0 } else { $uD::MAX };
+                    return ($zero_div_fn(quo), duo);
+                }
                 (_, false, true) => {
                     // `duo` < `div`
                     return (0, duo);
@@ -195,6 +198,16 @@ macro_rules! impl_delegate {
             #[$signed_attr]
         )*
         pub fn $signed_name(duo: $iD, div: $iD) -> ($iD, $iD) {
+            if div == 0 {
+                let quo = if duo < 0 {
+                    $iD::MIN
+                } else if duo == 0 {
+                    0
+                } else {
+                    $iD::MAX
+                };
+                return ($zero_div_fn(quo), duo);
+            }
             let duo_neg = duo < 0;
             let div_neg = div < 0;
             let mut duo = duo;

@@ -1,5 +1,6 @@
-fn zero_div_fn() -> ! {
-    panic!("attempt to divide by zero")
+// for the purposes of this crate, just pass the saturating quotient
+fn zero_div_fn<T>(quo: T) -> T {
+    quo
 }
 
 fn u16_by_u16_div_rem(duo: u16, div: u16) -> (u16, u16) {

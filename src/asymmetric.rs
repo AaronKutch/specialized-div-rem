@@ -8,7 +8,7 @@ macro_rules! impl_asymmetric {
     (
         $unsigned_name:ident, // name of the unsigned division function
         $signed_name:ident, // name of the signed division function
-        $zero_div_fn:ident, // function called when division by zero is attempted
+        $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $half_division:ident, // function for division of a $uX by a $uX
         $asymmetric_division:ident, // function for division of a $uD by a $uX
         $n_h:expr, // the number of bits in a $iH or $uH
@@ -33,7 +33,8 @@ macro_rules! impl_asymmetric {
             let div_hi = (div >> n) as $uX;
             if div_hi == 0 {
                 if div_lo == 0 {
-                    $zero_div_fn()
+                    let quo = if duo == 0 { 0 } else { $uD::MAX };
+                    return ($zero_div_fn(quo), duo);
                 }
                 if duo_hi < div_lo {
                     // `$uD` by `$uX` division with a quotient that will fit into a `$uX`
@@ -79,6 +80,16 @@ macro_rules! impl_asymmetric {
             #[$signed_attr]
         )*
         pub fn $signed_name(duo: $iD, div: $iD) -> ($iD, $iD) {
+            if div == 0 {
+                let quo = if duo < 0 {
+                    $iD::MIN
+                } else if duo == 0 {
+                    0
+                } else {
+                    $iD::MAX
+                };
+                return ($zero_div_fn(quo), duo);
+            }
             let duo_neg = duo < 0;
             let div_neg = div < 0;
             let mut duo = duo;

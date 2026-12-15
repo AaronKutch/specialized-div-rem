@@ -7,7 +7,7 @@ macro_rules! impl_trifecta {
     (
         $unsigned_name:ident, // name of the unsigned division function
         $signed_name:ident, // name of the signed division function
-        $zero_div_fn:ident, // function called when division by zero is attempted
+        $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $half_division:ident, // function for division of a $uX by a $uX
         $n_h:expr, // the number of bits in $iH or $uH
         $uH:ident, // unsigned integer with half the bit width of $uX
@@ -44,7 +44,8 @@ macro_rules! impl_trifecta {
             let n = $n_h * 2;
 
             if div == 0 {
-                $zero_div_fn()
+                let quo = if duo == 0 { 0 } else { $uD::MAX };
+                return ($zero_div_fn(quo), duo);
             }
 
             // Trying to use a normalization shift function will cause inelegancies in the code and
@@ -184,7 +185,7 @@ macro_rules! impl_trifecta {
                 // `x/y + 1 < (x + 1)/y` <=> `x/y + 1 < x/y + 1/y` <=> `1 < 1/y` <=> `y < 1`.
                 // `div_sig_n` is a nonzero integer. Thus,
                 // 10. `duo_sig_n / div_sig_n == (duo_sig_n + 1) / div_sig_n` or
-                //     `(duo_sig_n / div_sig_n) + 1 == (duo_sig_n + 1) / div_sig_n.
+                //     `(duo_sig_n / div_sig_n) + 1 == (duo_sig_n + 1) / div_sig_n`.
                 //
                 // When 1 is added to the denominator of `duo_sig_n / div_sig_n` to produce
                 // `duo_sig_n / (div_sig_n + 1)`, it is not possible that the value decreases by
@@ -396,6 +397,16 @@ macro_rules! impl_trifecta {
             #[$signed_attr]
         )*
         pub fn $signed_name(duo: $iD, div: $iD) -> ($iD, $iD) {
+            if div == 0 {
+                let quo = if duo < 0 {
+                    $iD::MIN
+                } else if duo == 0 {
+                    0
+                } else {
+                    $iD::MAX
+                };
+                return ($zero_div_fn(quo), duo);
+            }
             let duo_neg = duo < 0;
             let div_neg = div < 0;
             let mut duo = duo;

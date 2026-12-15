@@ -9,7 +9,7 @@ macro_rules! impl_binary_long {
     (
         $unsigned_name:ident, // name of the unsigned division function
         $signed_name:ident, // name of the signed division function
-        $zero_div_fn:ident, // function called when division by zero is attempted
+        $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $normalization_shift:ident, // function for finding the normalization shift
         $n:tt, // the number of bits in a $iX or $uX
         $uX:ident, // unsigned integer type for the inputs and outputs of `$unsigned_name`
@@ -26,7 +26,8 @@ macro_rules! impl_binary_long {
             let mut duo = duo;
             // handle edge cases before calling `$normalization_shift`
             if div == 0 {
-                $zero_div_fn()
+                let quo = if duo == 0 { 0 } else { $uX::MAX };
+                return ($zero_div_fn(quo), duo);
             }
             if duo < div {
                 return (0, duo);
@@ -558,6 +559,17 @@ macro_rules! impl_binary_long {
             #[$signed_attr]
         )*
         pub fn $signed_name(duo: $iX, div: $iX) -> ($iX, $iX) {
+            if div == 0 {
+                let quo = if duo < 0 {
+                    $iX::MIN
+                } else if duo == 0 {
+                    0
+                } else {
+                    $iX::MAX
+                };
+                return ($zero_div_fn(quo), duo);
+            }
+
             // There is a way of doing this without any branches, but requires too many extra
             // operations to be faster.
             /*

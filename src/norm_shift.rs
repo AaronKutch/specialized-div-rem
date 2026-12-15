@@ -16,7 +16,7 @@ macro_rules! impl_normalization_shift {
         /// cases have been handled before reaching it:
         /// `
         /// if div == 0 {
-        ///     panic!("attempt to divide by zero")
+        ///     return ...
         /// }
         /// if duo < div {
         ///     return (0, duo)
