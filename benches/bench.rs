@@ -2,7 +2,7 @@
 
 extern crate test;
 use rand::prelude::*;
-use test::{black_box, Bencher};
+use test::{Bencher, black_box};
 
 use specialized_div_rem::*;
 
@@ -38,7 +38,7 @@ macro_rules! bencher {
         $(
             #[bench]
             fn $test_name(bencher: &mut Bencher) {
-                let n = std::$ty::MAX.count_ones();
+                let n = $ty::MAX.count_ones();
                 let lhs = random::<$ty>() & ($ty::MAX >> (n - $arg0_sb));
                 let mut rhs = random::<$ty>() & ($ty::MAX >> (n - $arg1_sb));
                 if rhs == 0 {

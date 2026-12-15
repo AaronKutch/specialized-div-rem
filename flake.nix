@@ -68,7 +68,6 @@
       in
       {
         devShells = {
-          default = mkShell rust-pinned;
           msrv = mkShell rust-msrv;
           nightly = mkShell rust-nightly;
           # nightly plus AVR and MSP430 cross tools
