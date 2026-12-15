@@ -21,8 +21,8 @@ pub fn i128_div_rem_std(duo: i128, div: i128) -> (i128, i128) {
     (duo / div, duo % div)
 }
 
-/// This macro can create multiple benchmarking functions. Two masks are applied to `duo` and `div` for testing different
-/// ranges of integers.
+/// This macro can create multiple benchmarking functions. Two masks are applied to `duo` and `div`
+/// for testing different ranges of integers.
 macro_rules! bencher {
     (
         // the type that is entered into the operations
