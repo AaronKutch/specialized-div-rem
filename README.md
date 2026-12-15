@@ -85,3 +85,18 @@ test u128_div_rem_96_70_trifecta     ... bench:          24 ns/iter (+/- 0)
 (the rest of the benchmarks are not included here, because the 64 bit hardware divisions are always
 faster than the algorithms)
 ```
+
+#### License
+
+<sup>
+Licensed under either of <a href="LICENSE-APACHE">Apache License, Version
+2.0</a> or <a href="LICENSE-MIT">MIT license</a> at your option.
+</sup>
+
+<br>
+
+<sub>
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in this crate by you, as defined in the Apache-2.0 license, shall
+be dual licensed as above, without any additional terms or conditions.
+</sub>
