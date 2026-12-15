@@ -551,6 +551,52 @@ macro_rules! impl_binary_long {
             // unpack
             return ((duo & mask) | quo, duo >> shl);
             */
+
+            // This is the shift-left-only restoring SWAR algorithm. It is exquisitely painful to do
+            // variable shift operations on AVR. The problem with the other SWAR algorithms is that
+            // they rely on normalization and unpacking which add on many extra shift operations. It
+            // is possible to logically concatenate `duo` and `rem` together, and with single
+            // continuous ADC motions perform division without needing to shift anything else. If
+            // done in a fixed number of steps, it amazingly requires no pre or post-conditions
+            // besides the division-by-zero check.
+            //
+            // Using the 89 divided by 3 example:
+            //  rem,duo: 0b00000000_01011001
+            //     div:  0b00000011
+            //
+            // ...
+            // The first 3 steps just shift left
+            //  rem,duo: 0b00000010_11001000
+            //     div:  0b00000011
+            //
+            // Step 4, `rem >= div`
+            //  rem,duo: 0b00000101_10010000
+            //     div:  0b00000011
+            // It only needs to subtract the `rem` part because it does not oversubtract,
+            //  and a quotient bit is set.
+            //  rem,duo: 0b00000010_10010001
+            //     div:  0b00000011
+            //
+            // ...
+            // Step 8 ends with 2u8 for `rem` and all the quotient bits in `duo` as 29u8
+            //  rem,duo: 0b00000010_00011101
+            //     div:  0b00000011
+            /*let mut rem: $uX = 0;
+            let mut i = $n;
+            loop {
+                // shifting `rem` and `duo` together left one bit
+                rem = (duo >> ($n - 1)) | (rem << 1);
+                duo <<= 1;
+                if rem >= div {
+                    rem -= div;
+                    // set quotient bit in lsb
+                    duo |= 1;
+                }
+                i -= 1;
+                if i == 0 {
+                    return (duo, rem);
+                }
+            }*/
         }
 
         /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
