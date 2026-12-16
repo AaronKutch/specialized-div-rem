@@ -84,7 +84,9 @@ unsafe fn u128_by_u64_div_rem(duo: u128, div: u64) -> (u64, u64) {
 }
 
 const USE_LZ: bool = {
-    if cfg!(target_arch = "arm") {
+    if cfg!(feature = "no_lz") {
+        false
+    } else if cfg!(target_arch = "arm") {
         if cfg!(target_feature = "thumb-mode") {
             // ARM thumb targets have CLZ instructions if the instruction set of ARMv6T2 is
             // supported. This is needed to successfully differentiate between targets like
