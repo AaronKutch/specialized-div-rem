@@ -9,10 +9,14 @@ use specialized_div_rem::{
     i16_div_rem_binary_long,
     u32_div_rem_binary_long,
     i32_div_rem_binary_long,
+    u32_div_rem_single_shift_binary_long,
+    i32_div_rem_single_shift_binary_long,
     u32_div_rem_delegate,
     i32_div_rem_delegate,
     u64_div_rem_binary_long,
     i64_div_rem_binary_long,
+    u64_div_rem_single_shift_binary_long,
+    i64_div_rem_single_shift_binary_long,
     u64_div_rem_delegate,
     i64_div_rem_delegate,
     u64_div_rem_trifecta,
@@ -51,6 +55,9 @@ test!(
     div_rem_binary_long_32,
     u32_div_rem_binary_long,
     i32_div_rem_binary_long;
+    div_rem_single_shift_binary_long_32,
+    u32_div_rem_single_shift_binary_long,
+    i32_div_rem_single_shift_binary_long;
     div_rem_delegate_32,
     u32_div_rem_delegate,
     i32_div_rem_delegate;
@@ -62,6 +69,9 @@ test!(
     div_rem_binary_long_64,
     u64_div_rem_binary_long,
     i64_div_rem_binary_long;
+    div_rem_single_shift_binary_long_64,
+    u64_div_rem_single_shift_binary_long,
+    i64_div_rem_single_shift_binary_long;
     div_rem_delegate_64,
     u64_div_rem_delegate,
     i64_div_rem_delegate;

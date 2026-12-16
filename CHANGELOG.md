@@ -8,3 +8,4 @@
 - Fixed many typos
 - Changed division-by-zero to saturate instead of panic
 - Improved `USE_LZ`
+- Added new "single-shift" binary long division functions

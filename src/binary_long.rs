@@ -552,7 +552,7 @@ macro_rules! impl_binary_long {
             return ((duo & mask) | quo, duo >> shl);
             */
 
-            // This is the shift-left-only restoring SWAR algorithm. It is exquisitely painful to do
+            // This is the single-shift restoring SWAR algorithm. It is exquisitely painful to do
             // variable shift operations on AVR. The problem with the other SWAR algorithms is that
             // they rely on normalization and unpacking which add on many extra shift operations. It
             // is possible to logically concatenate `duo` and `rem` together, and with single
@@ -675,4 +675,200 @@ macro_rules! impl_binary_long {
             (quo, rem)
         }
     };
+}
+
+/// A single division function that can handle all the core integer sizes (modulo some setup).
+///
+/// The dividend and divisor should be nonzero. `div` must be the divisor as a little endian byte
+/// slice containing all the set bits. `rem_duo` must consist of the dividend in the same fashion,
+/// but then concatenated with `div.len()` zero bytes in the high part. It must be no more than for
+/// a `u128` (because it stores the number of bits in a `u8`). The function will return with
+/// `rem_duo` containing the quotient in the lower part and the remainder in the upper part.
+#[inline(never)]
+pub fn slice_single_shift_binary_long(rem_duo: &mut [u8], div: &[u8]) {
+    // using the single shift approach described in `impl_binary_long`
+
+    // use `u8` counters and explicit ADC chains for AVR
+
+    let div_len = div.len() as u8;
+    let rem_duo_len = rem_duo.len() as u8;
+    let duo_len = rem_duo_len.checked_sub(div_len).unwrap();
+
+    let mut i = duo_len.wrapping_mul(8);
+    loop {
+        let mut j = 0u8;
+        let mut shl_carry = false;
+        let mut cmp_borrow = false;
+        loop {
+            if j >= duo_len {
+                break;
+            }
+            // shift left
+            let tmp = &mut rem_duo[usize::from(j)];
+            (*tmp, shl_carry) = tmp.carrying_add(*tmp, shl_carry);
+            j += 1;
+        }
+        let mut j = 0u8;
+        loop {
+            if j >= div_len {
+                break;
+            }
+            // continue the shift left
+            let tmp = &mut rem_duo[usize::from(j.wrapping_add(duo_len))];
+            (*tmp, shl_carry) = tmp.carrying_add(*tmp, shl_carry);
+            // and in the same loop calculate the `rem >= div` comparison
+            cmp_borrow = tmp.borrowing_sub(div[usize::from(j)], cmp_borrow).1;
+            j += 1;
+        }
+        // because of the asymmetric truncation, a new case is that the msb of the shift left can
+        // virtually be shifted out, but if we also do the restore on `shl_carry` it works out
+        if (!cmp_borrow) | shl_carry {
+            // `rem >= div`
+            let mut j = 0u8;
+            let mut borrow = false;
+            loop {
+                if j >= div_len {
+                    break;
+                }
+                let tmp = &mut rem_duo[usize::from(j.wrapping_add(duo_len))];
+                (*tmp, borrow) = tmp.borrowing_sub(div[usize::from(j)], borrow);
+                j += 1;
+            }
+            // set quotient bit in lsb
+            rem_duo[0] |= 1;
+        }
+        i -= 1;
+        if i == 0 {
+            return;
+        }
+    }
+}
+
+/// Creates unsigned and signed division functions that use "single shift" binary long division,
+/// designed for extremely limited architectures like AVR. This avoids an inlining explosion that
+/// the other methods are afflicted by.
+#[macro_export]
+macro_rules! impl_single_shift_binary_long {
+    (
+        $unsigned_name:ident, // name of the unsigned division function
+        $signed_name:ident, // name of the signed division function
+        $zero_div_fn:ident, // function called with saturating quotient for division by zero
+        $slice_single_shift_binary_long:ident, // common slice based division function
+        $n:tt, // the number of bits in a $iX or $uX
+        $uX:ident, // unsigned integer type for the inputs and outputs of `$unsigned_name`
+        $iX:ident, // signed integer type for the inputs and outputs of `$signed_name`
+        $($unsigned_attr:meta),*; // attributes for the unsigned function
+        $($signed_attr:meta),* // attributes for the signed function
+    ) => {
+        /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
+        /// tuple.
+        $(
+            #[$unsigned_attr]
+        )*
+        pub fn $unsigned_name(duo: $uX, div: $uX) -> ($uX, $uX) {
+            // find the number of numerically significant bytes and do the zero comparison at the
+            // same time
+            let div = div.to_le_bytes();
+            let mut div_nsb = div.len() as u8;
+            loop {
+                if div[usize::from(div_nsb - 1)] != 0 {
+                    break;
+                }
+                div_nsb -= 1;
+                if div_nsb == 0 {
+                    break;
+                }
+            }
+            let original_duo = duo;
+            let duo = duo.to_le_bytes();
+            let mut duo_nsb = duo.len() as u8;
+            loop {
+                if duo[usize::from(duo_nsb - 1)] != 0 {
+                    break;
+                }
+                duo_nsb -= 1;
+                if duo_nsb == 0 {
+                    break;
+                }
+            }
+            if div_nsb == 0 {
+                let quo = if duo_nsb == 0 { 0 } else { $uX::MAX };
+                return ($zero_div_fn(quo), original_duo);
+            }
+            // precondition for `duo` being nonzero, but also catch most `div > duo` cases
+            if div_nsb > duo_nsb {
+                return (0, original_duo);
+            }
+
+            let mut rem_duo = [0; ($n / 8) * 2];
+            let mut i = 0u8;
+            loop {
+                if i >= duo_nsb {
+                    break;
+                }
+                rem_duo[usize::from(i)] = duo[usize::from(i)];
+                i += 1;
+            }
+            let rem_duo = &mut rem_duo[..usize::from(duo_nsb.wrapping_add(div_nsb))];
+            $slice_single_shift_binary_long(rem_duo, &div[..usize::from(div_nsb)]);
+            let mut quo = [0; $n / 8];
+            let mut i = 0u8;
+            loop {
+                if i >= duo_nsb {
+                    break;
+                }
+                quo[usize::from(i)] = rem_duo[usize::from(i)];
+                i += 1;
+            }
+            let mut rem = [0; $n / 8];
+            let mut i = 0u8;
+            loop {
+                if i >= div_nsb {
+                    break;
+                }
+                rem[usize::from(i)] = rem_duo[usize::from(i.wrapping_add(duo_nsb))];
+                i += 1;
+            }
+            ($uX::from_le_bytes(quo), $uX::from_le_bytes(rem))
+        }
+
+        /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
+        /// tuple.
+        $(
+            #[$signed_attr]
+        )*
+        pub fn $signed_name(duo: $iX, div: $iX) -> ($iX, $iX) {
+            if div == 0 {
+                let quo = if duo < 0 {
+                    $iX::MIN
+                } else if duo == 0 {
+                    0
+                } else {
+                    $iX::MAX
+                };
+                return ($zero_div_fn(quo), duo);
+            }
+
+            let duo_neg = duo < 0;
+            let div_neg = div < 0;
+            let mut duo = duo;
+            let mut div = div;
+            if duo_neg {
+                duo = duo.wrapping_neg();
+            }
+            if div_neg {
+                div = div.wrapping_neg();
+            }
+            let t = $unsigned_name(duo as $uX, div as $uX);
+            let mut quo = t.0 as $iX;
+            let mut rem = t.1 as $iX;
+            if duo_neg {
+                rem = rem.wrapping_neg();
+            }
+            if duo_neg != div_neg {
+                quo = quo.wrapping_neg();
+            }
+            (quo, rem)
+        }
+    }
 }

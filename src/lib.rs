@@ -20,6 +20,7 @@ mod norm_shift;
 
 #[macro_use]
 mod binary_long;
+pub use binary_long::slice_single_shift_binary_long;
 
 #[macro_use]
 mod delegate;

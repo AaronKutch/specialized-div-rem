@@ -103,6 +103,8 @@ bencher!(
     u32_div_rem_32_16_std;
     u32_div_rem_binary_long,
     u32_div_rem_32_16_binary_long;
+    u32_div_rem_single_shift_binary_long,
+    u32_div_rem_32_16_single_shift_binary_long;
 );
 
 bencher!(

@@ -196,6 +196,17 @@ impl_binary_long!(
     inline(never);
     inline
 );
+impl_single_shift_binary_long!(
+    u32_div_rem_single_shift_binary_long,
+    i32_div_rem_single_shift_binary_long,
+    zero_div_fn,
+    slice_single_shift_binary_long,
+    32,
+    u32,
+    i32,
+    inline(never);
+    inline
+);
 impl_delegate!(
     u32_div_rem_delegate,
     i32_div_rem_delegate,
@@ -217,6 +228,17 @@ impl_binary_long!(
     i64_div_rem_binary_long,
     zero_div_fn,
     u64_normalization_shift,
+    64,
+    u64,
+    i64,
+    inline(never);
+    inline
+);
+impl_single_shift_binary_long!(
+    u64_div_rem_single_shift_binary_long,
+    i64_div_rem_single_shift_binary_long,
+    zero_div_fn,
+    slice_single_shift_binary_long,
     64,
     u64,
     i64,
@@ -266,6 +288,7 @@ impl_asymmetric!(
 );
 
 // 128 bit
+// I would do `impl_single_shift_binary_long` but it is insanely slow to test
 impl_delegate!(
     u128_div_rem_delegate,
     i128_div_rem_delegate,
@@ -333,3 +356,5 @@ mod inliner {
 }
 
 pub use inliner::u128_div_asymmetric;
+
+use crate::slice_single_shift_binary_long;
