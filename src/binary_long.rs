@@ -687,7 +687,6 @@ macro_rules! impl_binary_long {
 /// # Safety
 ///
 /// The slice lengths must all be equal, nonempty, and no more than 31 bytes in length
-#[inline(never)]
 pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div: &[u8]) -> bool {
     debug_assert_eq!(duo.len(), div.len());
     debug_assert_eq!(rem.len(), div.len());
