@@ -679,67 +679,78 @@ macro_rules! impl_binary_long {
 
 /// A single division function that can handle all the core integer sizes (modulo some setup).
 ///
-/// The dividend and divisor should be nonzero. `div` must be the divisor as a little endian byte
-/// slice containing all the set bits. `rem_duo` must consist of the dividend in the same fashion,
-/// but then concatenated with `div.len()` zero bytes in the high part. It must be no more than for
-/// a `u128` (because it stores the number of bits in a `u8`). The function will return with
-/// `rem_duo` containing the quotient in the lower part and the remainder in the upper part.
+/// The dividend and divisor must be nonzero. `div` must be the divisor as a little endian byte
+/// slice containing all the set bits. `duo` must consist of the dividend in the same fashion. `rem`
+/// needs to be zero bytes the same length as `div`. The function will return with
+/// `duo` being the quotient and `rem` being the remainder.
+///
+/// # Safety
+///
+/// `rem.len()` must equal `div.len()`. The slices must be no more than 31 bytes in length. `duo`
+/// must be nonempty.
 #[inline(never)]
-pub fn slice_single_shift_binary_long(rem_duo: &mut [u8], div: &[u8]) {
+pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div: &[u8]) {
+    debug_assert_eq!(rem.len(), div.len());
+    // this is because of indexing the first byte, and we store the number of bits in a `u8`
+    debug_assert!((!duo.is_empty()) && (duo.len() < 32));
     // using the single shift approach described in `impl_binary_long`
 
-    // use `u8` counters and explicit ADC chains for AVR
+    // use `u8` counters and explicit ADC chains for AVR, and avoid panic code with unchecked ops
 
-    let div_len = div.len() as u8;
-    let rem_duo_len = rem_duo.len() as u8;
-    let duo_len = rem_duo_len.checked_sub(div_len).unwrap();
+    unsafe {
+        let duo_len = duo.len() as u8;
+        let div_len = div.len() as u8;
 
-    let mut i = duo_len.wrapping_mul(8);
-    loop {
-        let mut j = 0u8;
-        let mut shl_carry = false;
-        let mut cmp_borrow = false;
+        let mut i = duo_len.wrapping_mul(8);
         loop {
-            if j >= duo_len {
-                break;
-            }
-            // shift left
-            let tmp = &mut rem_duo[usize::from(j)];
-            (*tmp, shl_carry) = tmp.carrying_add(*tmp, shl_carry);
-            j += 1;
-        }
-        let mut j = 0u8;
-        loop {
-            if j >= div_len {
-                break;
-            }
-            // continue the shift left
-            let tmp = &mut rem_duo[usize::from(j.wrapping_add(duo_len))];
-            (*tmp, shl_carry) = tmp.carrying_add(*tmp, shl_carry);
-            // and in the same loop calculate the `rem >= div` comparison
-            cmp_borrow = tmp.borrowing_sub(div[usize::from(j)], cmp_borrow).1;
-            j += 1;
-        }
-        // because of the asymmetric truncation, a new case is that the msb of the shift left can
-        // virtually be shifted out, but if we also do the restore on `shl_carry` it works out
-        if (!cmp_borrow) | shl_carry {
-            // `rem >= div`
             let mut j = 0u8;
-            let mut borrow = false;
+            let mut shl_carry = false;
+            let mut cmp_borrow = false;
+            loop {
+                if j >= duo_len {
+                    break;
+                }
+                // shift left
+                let tmp = duo.get_unchecked_mut(usize::from(j));
+                (*tmp, shl_carry) = tmp.carrying_add(*tmp, shl_carry);
+                j += 1;
+            }
+            let mut j = 0u8;
             loop {
                 if j >= div_len {
                     break;
                 }
-                let tmp = &mut rem_duo[usize::from(j.wrapping_add(duo_len))];
-                (*tmp, borrow) = tmp.borrowing_sub(div[usize::from(j)], borrow);
+                // continue the shift left
+                let tmp = rem.get_unchecked_mut(usize::from(j));
+                (*tmp, shl_carry) = tmp.carrying_add(*tmp, shl_carry);
+                // and in the same loop calculate the `rem >= div` comparison
+                cmp_borrow = tmp
+                    .borrowing_sub(*div.get_unchecked(usize::from(j)), cmp_borrow)
+                    .1;
                 j += 1;
             }
-            // set quotient bit in lsb
-            rem_duo[0] |= 1;
-        }
-        i -= 1;
-        if i == 0 {
-            return;
+            // because of the asymmetric truncation, a new case is that the msb of the shift left
+            // can virtually be shifted out, but if we also do the restore on `shl_carry` it works
+            // out
+            if (!cmp_borrow) | shl_carry {
+                // `rem >= div`
+                let mut j = 0u8;
+                let mut borrow = false;
+                loop {
+                    if j >= div_len {
+                        break;
+                    }
+                    let tmp = rem.get_unchecked_mut(usize::from(j));
+                    (*tmp, borrow) = tmp.borrowing_sub(*div.get_unchecked(usize::from(j)), borrow);
+                    j += 1;
+                }
+                // set quotient bit in lsb
+                *duo.get_unchecked_mut(0) |= 1;
+            }
+            i -= 1;
+            if i == 0 {
+                return;
+            }
         }
     }
 }
@@ -780,7 +791,7 @@ macro_rules! impl_single_shift_binary_long {
                 }
             }
             let original_duo = duo;
-            let duo = duo.to_le_bytes();
+            let mut duo = duo.to_le_bytes();
             let mut duo_nsb = duo.len() as u8;
             loop {
                 if duo[usize::from(duo_nsb - 1)] != 0 {
@@ -800,36 +811,19 @@ macro_rules! impl_single_shift_binary_long {
                 return (0, original_duo);
             }
 
-            let mut rem_duo = [0; ($n / 8) * 2];
-            let mut i = 0u8;
-            loop {
-                if i >= duo_nsb {
-                    break;
-                }
-                rem_duo[usize::from(i)] = duo[usize::from(i)];
-                i += 1;
-            }
-            let rem_duo = &mut rem_duo[..usize::from(duo_nsb.wrapping_add(div_nsb))];
-            $slice_single_shift_binary_long(rem_duo, &div[..usize::from(div_nsb)]);
-            let mut quo = [0; $n / 8];
-            let mut i = 0u8;
-            loop {
-                if i >= duo_nsb {
-                    break;
-                }
-                quo[usize::from(i)] = rem_duo[usize::from(i)];
-                i += 1;
+            const {
+                assert!($n <= 128);
             }
             let mut rem = [0; $n / 8];
-            let mut i = 0u8;
-            loop {
-                if i >= div_nsb {
-                    break;
-                }
-                rem[usize::from(i)] = rem_duo[usize::from(i.wrapping_add(duo_nsb))];
-                i += 1;
+            // Safety: We are under the 31 byte limit, and `rem.len()` and `div.len()` are equal
+            unsafe {
+                $slice_single_shift_binary_long(
+                    &mut rem[..usize::from(div_nsb)],
+                    &mut duo[..usize::from(duo_nsb)],
+                    &div[..usize::from(div_nsb)],
+                );
             }
-            ($uX::from_le_bytes(quo), $uX::from_le_bytes(rem))
+            ($uX::from_le_bytes(duo), $uX::from_le_bytes(rem))
         }
 
         /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
