@@ -679,35 +679,76 @@ macro_rules! impl_binary_long {
 
 /// A single division function that can handle all the core integer sizes (modulo some setup).
 ///
-/// The dividend and divisor must be nonzero. `div` must be the divisor as a little endian byte
-/// slice containing all the set bits. `duo` must consist of the dividend in the same fashion. `rem`
-/// needs to be zero bytes the same length as `div`. The function will return with
-/// `duo` being the quotient and `rem` being the remainder.
+/// `div` must be the divisor as a little endian byte slice. `duo` must consist of the dividend in
+/// the same fashion. `rem` needs to be all zero bytes. They must all be of equal length. The
+/// function will return with `duo` being the quotient and `rem` being the remainder. Returns `true`
+/// if division-by-zero occurred, in which case it uses saturating semantics.
 ///
 /// # Safety
 ///
-/// `rem.len()` must equal `div.len()`. The slices must be no more than 31 bytes in length. `duo`
-/// must be nonempty.
+/// The slice lengths must all be equal, nonempty, and no more than 31 bytes in length
 #[inline(never)]
-pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div: &[u8]) {
+pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div: &[u8]) -> bool {
+    debug_assert_eq!(duo.len(), div.len());
     debug_assert_eq!(rem.len(), div.len());
     // this is because of indexing the first byte, and we store the number of bits in a `u8`
     debug_assert!((!duo.is_empty()) && (duo.len() < 32));
     // using the single shift approach described in `impl_binary_long`
 
-    // use `u8` counters and explicit ADC chains for AVR, and avoid panic code with unchecked ops
+    // use `u8` counters and explicit ADC chains for AVR, and use all unchecked slice accesses to
+    // prevent bringing in panic code
 
+    // Safety: this is all unchecked accesses with easily verifiable bounds
     unsafe {
-        let duo_len = duo.len() as u8;
-        let div_len = div.len() as u8;
+        // find the number of numerically significant digits and do the zero comparison at the
+        // same time
+        let mut div_nsd = div.len() as u8;
+        loop {
+            if *div.get_unchecked(usize::from(div_nsd - 1)) != 0 {
+                break;
+            }
+            div_nsd -= 1;
+            if div_nsd == 0 {
+                break;
+            }
+        }
+        let mut duo_nsd = duo.len() as u8;
+        loop {
+            if *duo.get_unchecked(usize::from(duo_nsd - 1)) != 0 {
+                break;
+            }
+            duo_nsd -= 1;
+            if duo_nsd == 0 {
+                break;
+            }
+        }
+        // precondition for `duo` and `div` being nonzero, and catch most `div > duo` cases
+        if (div_nsd == 0) || (div_nsd > duo_nsd) {
+            // saturate when dividing nonzero `duo` by zero
+            let fill = if (div_nsd == 0) && (duo_nsd != 0) { u8::MAX } else { 0 };
+            let len = duo.len() as u8;
+            let mut i = 0u8;
+            loop {
+                if i >= len {
+                    break;
+                }
+                *rem.get_unchecked_mut(usize::from(i)) = *duo.get_unchecked(usize::from(i));
+                *duo.get_unchecked_mut(usize::from(i)) = fill;
+                i += 1;
+            }
+            return div_nsd == 0;
+        }
 
-        let mut i = duo_len.wrapping_mul(8);
+        // Note there is an additional optimization to preshift by whole bytes, but it adds to code
+        // size and only significantly speeds up wide divisors
+
+        let mut i = duo_nsd.wrapping_mul(8);
         loop {
             let mut j = 0u8;
             let mut shl_carry = false;
             let mut cmp_borrow = false;
             loop {
-                if j >= duo_len {
+                if j >= duo_nsd {
                     break;
                 }
                 // shift left
@@ -717,7 +758,7 @@ pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div
             }
             let mut j = 0u8;
             loop {
-                if j >= div_len {
+                if j >= div_nsd {
                     break;
                 }
                 // continue the shift left
@@ -737,7 +778,7 @@ pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div
                 let mut j = 0u8;
                 let mut borrow = false;
                 loop {
-                    if j >= div_len {
+                    if j >= div_nsd {
                         break;
                     }
                     let tmp = rem.get_unchecked_mut(usize::from(j));
@@ -749,7 +790,7 @@ pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div
             }
             i -= 1;
             if i == 0 {
-                return;
+                return false;
             }
         }
     }
@@ -777,53 +818,25 @@ macro_rules! impl_single_shift_binary_long {
             #[$unsigned_attr]
         )*
         pub fn $unsigned_name(duo: $uX, div: $uX) -> ($uX, $uX) {
-            // find the number of numerically significant bytes and do the zero comparison at the
-            // same time
-            let div = div.to_le_bytes();
-            let mut div_nsb = div.len() as u8;
-            loop {
-                if div[usize::from(div_nsb - 1)] != 0 {
-                    break;
-                }
-                div_nsb -= 1;
-                if div_nsb == 0 {
-                    break;
-                }
-            }
-            let original_duo = duo;
-            let mut duo = duo.to_le_bytes();
-            let mut duo_nsb = duo.len() as u8;
-            loop {
-                if duo[usize::from(duo_nsb - 1)] != 0 {
-                    break;
-                }
-                duo_nsb -= 1;
-                if duo_nsb == 0 {
-                    break;
-                }
-            }
-            if div_nsb == 0 {
-                let quo = if duo_nsb == 0 { 0 } else { $uX::MAX };
-                return ($zero_div_fn(quo), original_duo);
-            }
-            // precondition for `duo` being nonzero, but also catch most `div > duo` cases
-            if div_nsb > duo_nsb {
-                return (0, original_duo);
-            }
-
             const {
                 assert!($n <= 128);
             }
             let mut rem = [0; $n / 8];
-            // Safety: We are under the 31 byte limit, and `rem.len()` and `div.len()` are equal
-            unsafe {
-                $slice_single_shift_binary_long(
-                    &mut rem[..usize::from(div_nsb)],
-                    &mut duo[..usize::from(duo_nsb)],
-                    &div[..usize::from(div_nsb)],
-                );
-            }
-            ($uX::from_le_bytes(duo), $uX::from_le_bytes(rem))
+            let mut duo = duo.to_le_bytes();
+            let div = div.to_le_bytes();
+            // Safety: We are under the 31 byte limit, and the slices are all of equal length and
+            // nonempty
+            let divided_by_zero =
+                unsafe { $slice_single_shift_binary_long(&mut rem, &mut duo, &div) };
+            let quo = $uX::from_le_bytes(duo);
+            (
+                if divided_by_zero {
+                    $zero_div_fn(quo)
+                } else {
+                    quo
+                },
+                $uX::from_le_bytes(rem),
+            )
         }
 
         /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
