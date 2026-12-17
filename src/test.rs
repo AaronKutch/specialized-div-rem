@@ -13,7 +13,12 @@ macro_rules! test {
             fn $test_name() {
                 fn assert_invariants(lhs: $uX, rhs: $uX) {
                     let (quo, rem) = $unsigned_name(lhs, rhs);
-                    if rhs <= rem || (lhs != rhs.wrapping_mul(quo).wrapping_add(rem)) {
+                    // use checked arithmetic for the unsigned case instead of a plain
+                    // `lhs != rhs.wrapping_mul(quo).wrapping_add(rem)`, because it would accept
+                    // quotients with high set bits that get erased.
+                    if rhs <= rem
+                        || (Some(lhs) != rhs.checked_mul(quo).and_then(|p| p.checked_add(rem)))
+                    {
                         panic!(
                             "unsigned division function failed with lhs:{} rhs:{} \
                             expected:({}, {}) found:({}, {})",
@@ -31,10 +36,12 @@ macro_rules! test {
                         let lhs = lhs as $iX;
                         let rhs = rhs as $iX;
                         let (quo, rem) = $signed_name(lhs, rhs);
-                        // We cannot just test that
-                        // `lhs == rhs.wrapping_mul(quo).wrapping_add(rem)`, but also
-                        // need to make sure the remainder isn't larger than the divisor
-                        // and has the correct sign.
+                        // It fortunately happens that this holds for all cases with the standard
+                        // implementation of signed division. But this has the same blind spot that
+                        // the unsigned case has, and we end up just inverting the standard
+                        // implementation and doing the same check.
+                        /*
+                        assert_eq!(lhs, rhs.wrapping_mul(quo).wrapping_add(rem));
                         let incorrect_rem = if rem == 0 {
                             false
                         } else if rhs == $iX::MIN {
@@ -45,7 +52,29 @@ macro_rules! test {
                             (lhs.is_negative() != rem.is_negative())
                                 || (rhs.wrapping_abs() <= rem.wrapping_abs())
                         };
-                        if incorrect_rem || lhs != rhs.wrapping_mul(quo).wrapping_add(rem) {
+                        */
+                        let duo_neg = lhs < 0;
+                        let div_neg = rhs < 0;
+                        // convert because of the checked ops not working with $iX::MIN
+                        let mut lhs1 = lhs as $uX;
+                        let mut rhs1 = rhs as $uX;
+                        let mut quo1 = quo as $uX;
+                        let mut rem1 = rem as $uX;
+                        if duo_neg {
+                            lhs1 = lhs1.wrapping_neg();
+                            rem1 = rem1.wrapping_neg();
+                        }
+                        if div_neg {
+                            rhs1 = rhs1.wrapping_neg();
+                        }
+                        if duo_neg != div_neg {
+                            quo1 = quo1.wrapping_neg();
+                        }
+
+                        if rhs1 <= rem1
+                            || (Some(lhs1)
+                                != rhs1.checked_mul(quo1).and_then(|p| p.checked_add(rem1)))
+                        {
                             panic!(
                                 "signed division function failed with lhs:{} rhs:{} \
                                 expected:({}, {}) found:({}, {})",
