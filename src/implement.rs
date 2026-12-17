@@ -1,3 +1,5 @@
+use crate::slice_single_shift_binary_long;
+
 // for the purposes of this crate, just pass the saturating quotient
 fn zero_div_fn<T>(quo: T) -> T {
     quo
@@ -134,10 +136,10 @@ const USE_LZ: bool = {
     }
 };
 
-impl_normalization_shift!(u8_normalization_shift, USE_LZ, 8, u8, i8,);
-impl_normalization_shift!(u16_normalization_shift, USE_LZ, 16, u16, i16,);
-impl_normalization_shift!(u32_normalization_shift, USE_LZ, 32, u32, i32,);
-impl_normalization_shift!(u64_normalization_shift, USE_LZ, 64, u64, i64,);
+impl_normalization_shift!(u8_normalization_shift, USE_LZ, u8,);
+impl_normalization_shift!(u16_normalization_shift, USE_LZ, u16,);
+impl_normalization_shift!(u32_normalization_shift, USE_LZ, u32,);
+impl_normalization_shift!(u64_normalization_shift, USE_LZ, u64,);
 
 // Note: one reason for the macros having a `$half_division:ident` instead of directly calling the
 // `/` and `%` builtin operators is that allows using different algorithms for the half
@@ -162,193 +164,163 @@ impl_normalization_shift!(u64_normalization_shift, USE_LZ, 64, u64, i64,);
 
 // 8 bit
 impl_binary_long!(
+    #[inline(never)]
     u8_div_rem_binary_long,
-    i8_div_rem_binary_long,
     zero_div_fn,
     u8_normalization_shift,
-    8,
     u8,
     i8,
-    inline(never);
-    inline
+);
+impl_signed!(
+    // so that known signs can simplify the logic
+    #[inline]
+    i8_div_rem_binary_long,
+    u8_div_rem_binary_long,
+    zero_div_fn,
+    u8,
+    i8,
 );
 
 // 16 bit
 impl_binary_long!(
+    #[inline(never)]
     u16_div_rem_binary_long,
-    i16_div_rem_binary_long,
     zero_div_fn,
     u16_normalization_shift,
-    16,
     u16,
     i16,
-    inline(never);
-    inline
 );
 
 // 32 bit
 impl_binary_long!(
+    #[inline(never)]
     u32_div_rem_binary_long,
-    i32_div_rem_binary_long,
     zero_div_fn,
     u32_normalization_shift,
-    32,
     u32,
     i32,
-    inline(never);
-    inline
 );
 impl_single_shift_binary_long!(
+    #[inline(never)]
     u32_div_rem_single_shift_binary_long,
-    i32_div_rem_single_shift_binary_long,
     zero_div_fn,
     slice_single_shift_binary_long,
-    32,
     u32,
-    i32,
-    inline(never);
-    inline
 );
 impl_delegate!(
+    #[inline(never)]
     u32_div_rem_delegate,
-    i32_div_rem_delegate,
     zero_div_fn,
     u16_normalization_shift,
     u16_by_u16_div_rem,
-    8,
     u8,
     u16,
     u32,
     i32,
-    inline(never);
-    inline
 );
 
 // 64 bit
 impl_binary_long!(
+    #[inline(never)]
     u64_div_rem_binary_long,
-    i64_div_rem_binary_long,
     zero_div_fn,
     u64_normalization_shift,
-    64,
     u64,
     i64,
-    inline(never);
-    inline
 );
 impl_single_shift_binary_long!(
+    #[inline(never)]
     u64_div_rem_single_shift_binary_long,
-    i64_div_rem_single_shift_binary_long,
     zero_div_fn,
     slice_single_shift_binary_long,
-    64,
     u64,
-    i64,
-    inline(never);
-    inline
 );
 impl_delegate!(
+    #[inline(never)]
     u64_div_rem_delegate,
-    i64_div_rem_delegate,
     zero_div_fn,
     u32_normalization_shift,
     u32_by_u32_div_rem,
-    16,
     u16,
     u32,
     u64,
     i64,
-    inline(never);
-    inline
 );
 impl_trifecta!(
+    #[inline(never)]
     u64_div_rem_trifecta,
-    i64_div_rem_trifecta,
     zero_div_fn,
     u32_by_u32_div_rem,
-    16,
     u16,
     u32,
     u64,
-    i64,
-    inline(never);
-    inline
 );
+impl_signed!(
+    #[inline]
+    i64_div_rem_trifecta,
+    u64_div_rem_trifecta,
+    zero_div_fn,
+    u64,
+    i64,
+);
+
 impl_asymmetric!(
+    #[inline(never)]
     u64_div_rem_asymmetric,
-    i64_div_rem_asymmetric,
     zero_div_fn,
     u32_by_u32_div_rem,
     u64_by_u32_div_rem,
-    16,
     u16,
     u32,
     u64,
-    i64,
-    inline(never);
-    inline
 );
 
 // 128 bit
 // I would do `impl_single_shift_binary_long` but it is insanely slow to test
 impl_delegate!(
+    #[inline(never)]
     u128_div_rem_delegate,
-    i128_div_rem_delegate,
     zero_div_fn,
     u64_normalization_shift,
     u64_by_u64_div_rem,
-    32,
     u32,
     u64,
     u128,
     i128,
-    inline(never);
-    inline
 );
 impl_trifecta!(
+    #[inline(never)]
     u128_div_rem_trifecta,
-    i128_div_rem_trifecta,
     zero_div_fn,
     u64_by_u64_div_rem,
-    32,
     u32,
     u64,
     u128,
-    i128,
-    inline(never);
-    inline
 );
 impl_asymmetric!(
+    #[inline(never)]
     u128_div_rem_asymmetric,
-    i128_div_rem_asymmetric,
     zero_div_fn,
     u64_by_u64_div_rem,
     u128_by_u64_div_rem,
-    32,
     u32,
     u64,
     u128,
-    i128,
-    inline(never);
-    inline
 );
 
-// Demonstrate inlining to eliminate unused instructions for quotient-only computation
-mod inliner {
+mod inline {
     use super::*;
 
+    // Demonstrate inlining to eliminate unused instructions for quotient-only computation
     impl_asymmetric!(
+        #[inline(always)]
         u128_div_rem_asymmetric_inline,
-        _unused,
         zero_div_fn,
         u64_by_u64_div_rem,
         u128_by_u64_div_rem,
-        32,
         u32,
         u64,
         u128,
-        i128,
-        inline(always);
     );
 
     /// Returns the quotient of `duo` divided by `div`
@@ -357,6 +329,4 @@ mod inliner {
     }
 }
 
-pub use inliner::u128_div_asymmetric;
-
-use crate::slice_single_shift_binary_long;
+pub use inline::u128_div_asymmetric;

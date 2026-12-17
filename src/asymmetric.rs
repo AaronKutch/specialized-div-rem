@@ -6,26 +6,20 @@
 #[macro_export]
 macro_rules! impl_asymmetric {
     (
-        $unsigned_name:ident, // name of the unsigned division function
-        $signed_name:ident, // name of the signed division function
+        $(#[$attr:meta])*
+        $fn:ident, // name of the unsigned division function
         $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $half_division:ident, // function for division of a $uX by a $uX
         $asymmetric_division:ident, // function for division of a $uD by a $uX
-        $n_h:expr, // the number of bits in a $iH or $uH
         $uH:ident, // unsigned integer with half the bit width of $uX
         $uX:ident, // unsigned integer with half the bit width of $uD
-        $uD:ident, // unsigned integer type for the inputs and outputs of `$unsigned_name`
-        $iD:ident, // signed integer type for the inputs and outputs of `$signed_name`
-        $($unsigned_attr:meta),*; // attributes for the unsigned function
-        $($signed_attr:meta),* // attributes for the signed function
+        $uD:ident, // unsigned integer type for the inputs and outputs of `$fn`
     ) => {
         /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
         /// tuple.
-        $(
-            #[$unsigned_attr]
-        )*
-        pub fn $unsigned_name(duo: $uD, div: $uD) -> ($uD, $uD) {
-            let n: u32 = $n_h * 2;
+        $(#[$attr])*
+        pub fn $fn(duo: $uD, div: $uD) -> ($uD, $uD) {
+            let n = $uX::BITS;
 
             let duo_lo = duo as $uX;
             let duo_hi = (duo >> n) as $uX;
@@ -72,44 +66,6 @@ macro_rules! impl_asymmetric {
                 rem -= div;
             }
             return (quo as $uD, rem)
-        }
-
-        /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
-        /// tuple.
-        $(
-            #[$signed_attr]
-        )*
-        pub fn $signed_name(duo: $iD, div: $iD) -> ($iD, $iD) {
-            if div == 0 {
-                let quo = if duo < 0 {
-                    $iD::MIN
-                } else if duo == 0 {
-                    0
-                } else {
-                    $iD::MAX
-                };
-                return ($zero_div_fn(quo), duo);
-            }
-            let duo_neg = duo < 0;
-            let div_neg = div < 0;
-            let mut duo = duo;
-            let mut div = div;
-            if duo_neg {
-                duo = duo.wrapping_neg();
-            }
-            if div_neg {
-                div = div.wrapping_neg();
-            }
-            let t = $unsigned_name(duo as $uD, div as $uD);
-            let mut quo = t.0 as $iD;
-            let mut rem = t.1 as $iD;
-            if duo_neg {
-                rem = rem.wrapping_neg();
-            }
-            if duo_neg != div_neg {
-                quo = quo.wrapping_neg();
-            }
-            (quo, rem)
         }
     };
 }

@@ -5,32 +5,27 @@
 #[macro_export]
 macro_rules! impl_delegate {
     (
-        $unsigned_name:ident, // name of the unsigned division function
-        $signed_name:ident, // name of the signed division function
+        $(#[$attr:meta])*
+        $fn:ident, // name of the unsigned division function
         $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $half_normalization_shift:ident, // function for finding the normalization shift of $uX
         $half_division:ident, // function for division of a $uX by a $uX
-        $n_h:expr, // the number of bits in $iH or $uH
         $uH:ident, // unsigned integer with half the bit width of $uX
         $uX:ident, // unsigned integer with half the bit width of $uD.
-        $uD:ident, // unsigned integer type for the inputs and outputs of `$unsigned_name`
-        $iD:ident, // signed integer type for the inputs and outputs of `$signed_name`
-        $($unsigned_attr:meta),*; // attributes for the unsigned function
-        $($signed_attr:meta),* // attributes for the signed function
+        $uD:ident, // unsigned integer type for the inputs and outputs of `$fn`
+        $iD:ident, // signed integer type with the same bit width as $uD
     ) => {
         /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
         /// tuple.
-        $(
-            #[$unsigned_attr]
-        )*
-        pub fn $unsigned_name(duo: $uD, div: $uD) -> ($uD, $uD) {
+        $(#[$attr])*
+        pub fn $fn(duo: $uD, div: $uD) -> ($uD, $uD) {
             // The two possibility algorithm, undersubtracting long division algorithm, or any kind
             // of reciprocal based algorithm will not be fastest, because they involve large
             // multiplications that we assume to not be fast enough relative to the divisions to
             // outweigh setup times.
 
-            // the number of bits in a $uX
-            let n = $n_h * 2;
+            let n = $uX::BITS as usize;
+            let n_h = n / 2;
 
             let duo_lo = duo as $uX;
             let duo_hi = (duo >> n) as $uX;
@@ -110,19 +105,19 @@ macro_rules! impl_delegate {
                     } else {
                         // `div_lo < duo_hi`
                         // `rem_hi == 0`
-                        if (div_lo >> $n_h) == 0 {
+                        if (div_lo >> n_h) == 0 {
                             // Short division of $uD by a $uH, using $uX by $uX division
                             let div_0 = div_lo as $uH as $uX;
                             let (quo_hi, rem_3) = $half_division(duo_hi, div_0);
 
-                            let duo_mid = ((duo >> $n_h) as $uH as $uX) | (rem_3 << $n_h);
+                            let duo_mid = ((duo >> n_h) as $uH as $uX) | (rem_3 << n_h);
                             let (quo_1, rem_2) = $half_division(duo_mid, div_0);
 
-                            let duo_lo = (duo as $uH as $uX) | (rem_2 << $n_h);
+                            let duo_lo = (duo as $uH as $uX) | (rem_2 << n_h);
                             let (quo_0, rem_1) = $half_division(duo_lo, div_0);
 
                             return (
-                                (quo_0 as $uD) | ((quo_1 as $uD) << $n_h) | ((quo_hi as $uD) << n),
+                                (quo_0 as $uD) | ((quo_1 as $uD) << n_h) | ((quo_hi as $uD) << n),
                                 rem_1 as $uD,
                             );
                         }
@@ -190,44 +185,6 @@ macro_rules! impl_delegate {
                     }
                 }
             }
-        }
-
-        /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
-        /// tuple.
-        $(
-            #[$signed_attr]
-        )*
-        pub fn $signed_name(duo: $iD, div: $iD) -> ($iD, $iD) {
-            if div == 0 {
-                let quo = if duo < 0 {
-                    $iD::MIN
-                } else if duo == 0 {
-                    0
-                } else {
-                    $iD::MAX
-                };
-                return ($zero_div_fn(quo), duo);
-            }
-            let duo_neg = duo < 0;
-            let div_neg = div < 0;
-            let mut duo = duo;
-            let mut div = div;
-            if duo_neg {
-                duo = duo.wrapping_neg();
-            }
-            if div_neg {
-                div = div.wrapping_neg();
-            }
-            let t = $unsigned_name(duo as $uD, div as $uD);
-            let mut quo = t.0 as $iD;
-            let mut rem = t.1 as $iD;
-            if duo_neg {
-                rem = rem.wrapping_neg();
-            }
-            if duo_neg != div_neg {
-                quo = quo.wrapping_neg();
-            }
-            (quo, rem)
         }
     };
 }

@@ -5,30 +5,24 @@
 #[macro_export]
 macro_rules! impl_trifecta {
     (
-        $unsigned_name:ident, // name of the unsigned division function
-        $signed_name:ident, // name of the signed division function
+        $(#[$attr:meta])*
+        $fn:ident, // name of the unsigned division function
         $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $half_division:ident, // function for division of a $uX by a $uX
-        $n_h:expr, // the number of bits in $iH or $uH
         $uH:ident, // unsigned integer with half the bit width of $uX
         $uX:ident, // unsigned integer with half the bit width of $uD
-        $uD:ident, // unsigned integer type for the inputs and outputs of `$unsigned_name`
-        $iD:ident, // signed integer type for the inputs and outputs of `$signed_name`
-        $($unsigned_attr:meta),*; // attributes for the unsigned function
-        $($signed_attr:meta),* // attributes for the signed function
+        $uD:ident, // unsigned integer type for the inputs and outputs of `$fn`
     ) => {
         /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
         /// tuple.
-        $(
-            #[$unsigned_attr]
-        )*
-        pub fn $unsigned_name(duo: $uD, div: $uD) -> ($uD, $uD) {
+        $(#[$attr])*
+        pub fn $fn(duo: $uD, div: $uD) -> ($uD, $uD) {
             // This is called the trifecta algorithm because it uses three main algorithms: short
             // division for small divisors, the two possibility algorithm for large divisors, and an
             // undersubtracting long division algorithm for intermediate cases.
 
-            // the number of bits in a $uX
-            let n = $n_h * 2;
+            let n_h = $uH::BITS;
+            let n = n_h * 2;
 
             if div == 0 {
                 let quo = if duo == 0 { 0 } else { $uD::MAX };
@@ -72,7 +66,7 @@ macro_rules! impl_trifecta {
             // `{2^n, 2^div_sb} <= duo < 2^n_d`
             // `1 <= div < {2^duo_sb, 2^(n_d - 1)}`
             // short division branch
-            if div_lz >= (n + $n_h) {
+            if div_lz >= (n + n_h) {
                 // `1 <= div < {2^duo_sb, 2^n_h}`
 
                 // It is barely possible to improve the performance of this by calculating the
@@ -86,14 +80,14 @@ macro_rules! impl_trifecta {
                 let div_0 = div as $uH as $uX;
                 let (quo_hi, rem_3) = $half_division(duo_hi, div_0);
 
-                let duo_mid = ((duo >> $n_h) as $uH as $uX) | (rem_3 << $n_h);
+                let duo_mid = ((duo >> n_h) as $uH as $uX) | (rem_3 << n_h);
                 let (quo_1, rem_2) = $half_division(duo_mid, div_0);
 
-                let duo_lo = (duo as $uH as $uX) | (rem_2 << $n_h);
+                let duo_lo = (duo as $uH as $uX) | (rem_2 << n_h);
                 let (quo_0, rem_1) = $half_division(duo_lo, div_0);
 
                 return (
-                    (quo_0 as $uD) | ((quo_1 as $uD) << $n_h) | ((quo_hi as $uD) << n),
+                    (quo_0 as $uD) | ((quo_1 as $uD) << n_h) | ((quo_hi as $uD) << n),
                     rem_1 as $uD,
                 );
             }
@@ -104,10 +98,10 @@ macro_rules! impl_trifecta {
             // `{2^n, 2^div_sb} <= duo < 2^n_d`
             // `2^n_h <= div < {2^duo_sb, 2^(n_d - 1)}`
             // `mul` or `mul - 1` branch
-            if lz_diff < $n_h {
+            if lz_diff < n_h {
                 // Two possibility division algorithm
 
-                // The most significant bits of `duo` and `div` are within `$n_h` bits of each
+                // The most significant bits of `duo` and `div` are within `n_h` bits of each
                 // other. If we take the `n` most significant bits of `duo` and divide them by the
                 // corresponding bits in `div`, it produces a quotient value `quo`. It happens that
                 // `quo` or `quo - 1` will always be the correct quotient for the whole number. In
@@ -303,7 +297,7 @@ macro_rules! impl_trifecta {
             let mut quo: $uD = 0;
 
             // The number of lesser significant bits not a part of `div_sig_n_h`
-            let div_extra = (n + $n_h) - div_lz;
+            let div_extra = (n + n_h) - div_lz;
 
             // The most significant `n_h` bits of div
             let div_sig_n_h = (div >> div_extra) as $uH;
@@ -376,44 +370,6 @@ macro_rules! impl_trifecta {
                     return (quo + (tmp.0 as $uD), tmp.1 as $uD);
                 }
             }
-        }
-
-        /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
-        /// tuple.
-        $(
-            #[$signed_attr]
-        )*
-        pub fn $signed_name(duo: $iD, div: $iD) -> ($iD, $iD) {
-            if div == 0 {
-                let quo = if duo < 0 {
-                    $iD::MIN
-                } else if duo == 0 {
-                    0
-                } else {
-                    $iD::MAX
-                };
-                return ($zero_div_fn(quo), duo);
-            }
-            let duo_neg = duo < 0;
-            let div_neg = div < 0;
-            let mut duo = duo;
-            let mut div = div;
-            if duo_neg {
-                duo = duo.wrapping_neg();
-            }
-            if div_neg {
-                div = div.wrapping_neg();
-            }
-            let t = $unsigned_name(duo as $uD, div as $uD);
-            let mut quo = t.0 as $iD;
-            let mut rem = t.1 as $iD;
-            if duo_neg {
-                rem = rem.wrapping_neg();
-            }
-            if duo_neg != div_neg {
-                quo = quo.wrapping_neg();
-            }
-            (quo, rem)
         }
     };
 }

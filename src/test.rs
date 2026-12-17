@@ -2,12 +2,11 @@
 #[macro_export]
 macro_rules! test {
     (
-        $n:expr, // the number of bits in a $iX or $uX
         $uX:ident, // unsigned integer that will be shifted
         $iX:ident, // signed version of $uX
-        // list of triples of the test name, the unsigned division function, and the signed
-        // division function
-        $($test_name:ident, $unsigned_name:ident, $signed_name:ident);+;
+        // list of triples of the test name, the unsigned division function, and
+        // optionally the signed division function
+        $($test_name:ident, $unsigned_name:ident $(, $signed_name:ident)?);+;
     ) => {
         $(
             #[test]
@@ -28,35 +27,37 @@ macro_rules! test {
                     }
 
                     // test the signed division function also
-                    let lhs = lhs as $iX;
-                    let rhs = rhs as $iX;
-                    let (quo, rem) = $signed_name(lhs, rhs);
-                    // We cannot just test that
-                    // `lhs == rhs.wrapping_mul(quo).wrapping_add(rem)`, but also
-                    // need to make sure the remainder isn't larger than the divisor
-                    // and has the correct sign.
-                    let incorrect_rem = if rem == 0 {
-                        false
-                    } else if rhs == $iX::MIN {
-                        // `rhs.wrapping_abs()` would overflow, so handle this case
-                        // separately.
-                        (lhs.is_negative() != rem.is_negative()) || (rem == $iX::MIN)
-                    } else {
-                        (lhs.is_negative() != rem.is_negative())
-                        || (rhs.wrapping_abs() <= rem.wrapping_abs())
-                    };
-                    if incorrect_rem || lhs != rhs.wrapping_mul(quo).wrapping_add(rem) {
-                        panic!(
-                            "signed division function failed with lhs:{} rhs:{} \
-                            expected:({}, {}) found:({}, {})",
-                            lhs,
-                            rhs,
-                            lhs.wrapping_div(rhs),
-                            lhs.wrapping_rem(rhs),
-                            quo,
-                            rem
-                        );
-                    }
+                    $(
+                        let lhs = lhs as $iX;
+                        let rhs = rhs as $iX;
+                        let (quo, rem) = $signed_name(lhs, rhs);
+                        // We cannot just test that
+                        // `lhs == rhs.wrapping_mul(quo).wrapping_add(rem)`, but also
+                        // need to make sure the remainder isn't larger than the divisor
+                        // and has the correct sign.
+                        let incorrect_rem = if rem == 0 {
+                            false
+                        } else if rhs == $iX::MIN {
+                            // `rhs.wrapping_abs()` would overflow, so handle this case
+                            // separately.
+                            (lhs.is_negative() != rem.is_negative()) || (rem == $iX::MIN)
+                        } else {
+                            (lhs.is_negative() != rem.is_negative())
+                                || (rhs.wrapping_abs() <= rem.wrapping_abs())
+                        };
+                        if incorrect_rem || lhs != rhs.wrapping_mul(quo).wrapping_add(rem) {
+                            panic!(
+                                "signed division function failed with lhs:{} rhs:{} \
+                                expected:({}, {}) found:({}, {})",
+                                lhs,
+                                rhs,
+                                lhs.wrapping_div(rhs),
+                                lhs.wrapping_rem(rhs),
+                                quo,
+                                rem
+                            );
+                        }
+                    )?
                 }
 
                 // test divide-by-zero saturation cases
@@ -64,25 +65,27 @@ macro_rules! test {
                 assert_eq!($unsigned_name(1, 0), ($uX::MAX, 1));
                 assert_eq!($unsigned_name(7, 0), ($uX::MAX, 7));
                 assert_eq!($unsigned_name($uX::MAX, 0), ($uX::MAX, $uX::MAX));
-                assert_eq!($signed_name($iX::MIN, 0), ($iX::MIN, $iX::MIN));
-                assert_eq!($signed_name(-7, 0), ($iX::MIN, -7));
-                assert_eq!($signed_name(-1, 0), ($iX::MIN, -1));
-                assert_eq!($signed_name(0, 0), (0, 0));
-                assert_eq!($signed_name(1, 0), ($iX::MAX, 1));
-                assert_eq!($signed_name(7, 0), ($iX::MAX, 7));
-                assert_eq!($signed_name($iX::MAX, 0), ($iX::MAX, $iX::MAX));
+                $(
+                    assert_eq!($signed_name($iX::MIN, 0), ($iX::MIN, $iX::MIN));
+                    assert_eq!($signed_name(-7, 0), ($iX::MIN, -7));
+                    assert_eq!($signed_name(-1, 0), ($iX::MIN, -1));
+                    assert_eq!($signed_name(0, 0), (0, 0));
+                    assert_eq!($signed_name(1, 0), ($iX::MAX, 1));
+                    assert_eq!($signed_name(7, 0), ($iX::MAX, 7));
+                    assert_eq!($signed_name($iX::MAX, 0), ($iX::MAX, $iX::MAX));
 
-                // the corner case works as it should
-                assert_eq!($signed_name($iX::MIN, -1), ($iX::MIN, 0));
+                    // the corner case works as it should
+                    assert_eq!($signed_name($iX::MIN, -1), ($iX::MIN, 0));
+                )?
 
                 // Brute force fuzzer that checks all possible single continuous strings of ones
                 // (e.x. 0b00111000, 0b11110000, 0b01111110). This test is critical for finding
                 // corner cases that the randomized fuzzer may miss.
 
                 // This is reversed so that small values appear first, which helps development
-                for lhs_len in (0..$n).rev() {
+                for lhs_len in (0..$uX::BITS).rev() {
                     for lhs_shift in 0..=lhs_len {
-                        for rhs_len in (0..$n).rev() {
+                        for rhs_len in (0..$uX::BITS).rev() {
                             for rhs_shift in 0..=rhs_len {
                                 let lhs = (!0 >> lhs_len) << lhs_shift;
                                 let rhs = (!0 >> rhs_len) << rhs_shift;
@@ -104,12 +107,12 @@ macro_rules! test {
                 // there is some invariant that can be broken for large `duo` and maintained via
                 // alternating between modes, breaking the algorithm when it reaches the end).
                 let mut alt_ones: $uX = 1;
-                for _ in 0..($n / 2) {
+                for _ in 0..($uX::BITS / 2) {
                     alt_ones <<= 2;
                     alt_ones |= 1;
                 }
                 // creates a mask for indexing the bits of the type
-                let bit_indexing_mask = $n - 1;
+                let bit_indexing_mask = $uX::BITS - 1;
                 for _ in 0..1_000_000 {
                     // Randomly OR, AND, and XOR randomly sized and shifted continuous strings of
                     // ones with `lhs` and `rhs`. XOR is performed most often because OR and AND
@@ -154,5 +157,5 @@ macro_rules! test {
                 }
             }
         )+
-    }
+    };
 }

@@ -16,6 +16,9 @@
 mod test;
 
 #[macro_use]
+mod signed;
+
+#[macro_use]
 mod norm_shift;
 
 #[macro_use]

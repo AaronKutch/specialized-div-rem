@@ -4,36 +4,24 @@ use rand::random;
 use specialized_div_rem::{
     test,
     u8_div_rem_binary_long,
-    i8_div_rem_binary_long,
     u16_div_rem_binary_long,
-    i16_div_rem_binary_long,
     u32_div_rem_binary_long,
-    i32_div_rem_binary_long,
     u32_div_rem_single_shift_binary_long,
-    i32_div_rem_single_shift_binary_long,
     u32_div_rem_delegate,
-    i32_div_rem_delegate,
     u64_div_rem_binary_long,
-    i64_div_rem_binary_long,
     u64_div_rem_single_shift_binary_long,
-    i64_div_rem_single_shift_binary_long,
     u64_div_rem_delegate,
-    i64_div_rem_delegate,
     u64_div_rem_trifecta,
-    i64_div_rem_trifecta,
     u64_div_rem_asymmetric,
-    i64_div_rem_asymmetric,
     u128_div_rem_delegate,
-    i128_div_rem_delegate,
     u128_div_rem_trifecta,
-    i128_div_rem_trifecta,
     u128_div_rem_asymmetric,
-    i128_div_rem_asymmetric,
     u128_div_asymmetric,
+    i64_div_rem_trifecta,
+    i8_div_rem_binary_long
 };
 
 test!(
-    8,
     u8,
     i8,
     div_rem_binary_long_8,
@@ -41,60 +29,45 @@ test!(
     i8_div_rem_binary_long;
 );
 test!(
-    16,
     u16,
     i16,
     div_rem_binary_long_16,
-    u16_div_rem_binary_long,
-    i16_div_rem_binary_long;
+    u16_div_rem_binary_long;
 );
 test!(
-    32,
     u32,
     i32,
     div_rem_binary_long_32,
-    u32_div_rem_binary_long,
-    i32_div_rem_binary_long;
+    u32_div_rem_binary_long;
     div_rem_single_shift_binary_long_32,
-    u32_div_rem_single_shift_binary_long,
-    i32_div_rem_single_shift_binary_long;
+    u32_div_rem_single_shift_binary_long;
     div_rem_delegate_32,
-    u32_div_rem_delegate,
-    i32_div_rem_delegate;
+    u32_div_rem_delegate;
 );
 test!(
-    64,
     u64,
     i64,
     div_rem_binary_long_64,
-    u64_div_rem_binary_long,
-    i64_div_rem_binary_long;
+    u64_div_rem_binary_long;
     div_rem_single_shift_binary_long_64,
-    u64_div_rem_single_shift_binary_long,
-    i64_div_rem_single_shift_binary_long;
+    u64_div_rem_single_shift_binary_long;
     div_rem_delegate_64,
-    u64_div_rem_delegate,
-    i64_div_rem_delegate;
+    u64_div_rem_delegate;
     div_rem_trifecta_64,
     u64_div_rem_trifecta,
     i64_div_rem_trifecta;
     div_rem_asymmetric_64,
-    u64_div_rem_asymmetric,
-    i64_div_rem_asymmetric;
+    u64_div_rem_asymmetric;
 );
 test!(
-    128,
     u128,
     i128,
     div_rem_delegate_128,
-    u128_div_rem_delegate,
-    i128_div_rem_delegate;
+    u128_div_rem_delegate;
     div_rem_trifecta_128,
-    u128_div_rem_trifecta,
-    i128_div_rem_trifecta;
+    u128_div_rem_trifecta;
     div_rem_asymmetric_128,
-    u128_div_rem_asymmetric,
-    i128_div_rem_asymmetric;
+    u128_div_rem_asymmetric;
 );
 
 #[test]

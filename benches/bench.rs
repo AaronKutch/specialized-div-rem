@@ -14,10 +14,10 @@ pub fn u32_div_rem_std(duo: u32, div: u32) -> (u32, u32) {
 pub fn u64_div_rem_std(duo: u64, div: u64) -> (u64, u64) {
     (duo / div, duo % div)
 }
-pub fn u128_div_rem_std(duo: u128, div: u128) -> (u128, u128) {
+pub fn i64_div_rem_std(duo: i64, div: i64) -> (i64, i64) {
     (duo / div, duo % div)
 }
-pub fn i128_div_rem_std(duo: i128, div: i128) -> (i128, i128) {
+pub fn u128_div_rem_std(duo: u128, div: u128) -> (u128, u128) {
     (duo / div, duo % div)
 }
 
@@ -107,6 +107,15 @@ bencher!(
     u32_div_rem_32_16_single_shift_binary_long;
 );
 
+bencher!( // signed division
+    i64,
+    64,
+    32,
+    i64_div_rem_std,
+    i64_div_rem_64_32_std;
+    i64_div_rem_trifecta,
+    i64_div_rem_64_32_trifecta;
+);
 bencher!(
     u64,
     48,
@@ -180,20 +189,6 @@ bencher!(
     u128_div_rem_96_32_trifecta;
 );
 
-// signed division
-bencher!(
-    i128,
-    96,
-    32,
-    i128_div_rem_std,
-    i128_div_rem_96_32_std;
-    i128_div_rem_delegate,
-    i128_div_rem_96_32_delegate;
-    i128_div_rem_asymmetric,
-    i128_div_rem_96_32_asymmetric;
-    i128_div_rem_trifecta,
-    i128_div_rem_96_32_trifecta;
-);
 bencher!(
     u128,
     128,

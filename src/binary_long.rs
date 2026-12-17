@@ -7,22 +7,17 @@
 #[macro_export]
 macro_rules! impl_binary_long {
     (
-        $unsigned_name:ident, // name of the unsigned division function
-        $signed_name:ident, // name of the signed division function
+        $(#[$attr:meta])*
+        $fn:ident, // name of the unsigned division function
         $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $normalization_shift:ident, // function for finding the normalization shift
-        $n:tt, // the number of bits in a $iX or $uX
-        $uX:ident, // unsigned integer type for the inputs and outputs of `$unsigned_name`
-        $iX:ident, // signed integer type for the inputs and outputs of `$signed_name`
-        $($unsigned_attr:meta),*; // attributes for the unsigned function
-        $($signed_attr:meta),* // attributes for the signed function
+        $uX:ident, // unsigned integer type for the inputs and outputs of `$fn`
+        $iX:ident, // signed integer type with the same bit width as $uX
     ) => {
         /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
         /// tuple.
-        $(
-            #[$unsigned_attr]
-        )*
-        pub fn $unsigned_name(duo: $uX, div: $uX) -> ($uX, $uX) {
+        $(#[$attr])*
+        pub fn $fn(duo: $uX, div: $uX) -> ($uX, $uX) {
             let mut duo = duo;
             // handle edge cases before calling `$normalization_shift`
             if div == 0 {
@@ -378,7 +373,7 @@ macro_rules! impl_binary_long {
             let mut quo: $uX = 0;
             loop {
                 let sub = duo.wrapping_sub(div);
-                let sign_mask = !((sub as $iX).wrapping_shr($n - 1) as $uX);
+                let sign_mask = !((sub as $iX).wrapping_shr($uX::BITS - 1) as $uX);
                 duo -= div & sign_mask;
                 quo |= pow & sign_mask;
                 div >>= 1;
@@ -438,7 +433,7 @@ macro_rules! impl_binary_long {
                 // shift left 1 and subtract
                 duo = duo.wrapping_shl(1).wrapping_sub(div);
                 // create mask
-                let mask = (duo as $iX).wrapping_shr($n - 1) as $uX;
+                let mask = (duo as $iX).wrapping_shr($uX::BITS - 1) as $uX;
                 // restore
                 duo = duo.wrapping_add(div & mask);
             }
@@ -582,10 +577,10 @@ macro_rules! impl_binary_long {
             //  rem,duo: 0b00000010_00011101
             //     div:  0b00000011
             /*let mut rem: $uX = 0;
-            let mut i = $n;
+            let mut i = $uX::BITS;
             loop {
                 // shifting `rem` and `duo` together left one bit
-                rem = (duo >> ($n - 1)) | (rem << 1);
+                rem = (duo >> ($uX::BITS - 1)) | (rem << 1);
                 duo <<= 1;
                 if rem >= div {
                     rem -= div;
@@ -597,82 +592,6 @@ macro_rules! impl_binary_long {
                     return (duo, rem);
                 }
             }*/
-        }
-
-        /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
-        /// tuple.
-        $(
-            #[$signed_attr]
-        )*
-        pub fn $signed_name(duo: $iX, div: $iX) -> ($iX, $iX) {
-            if div == 0 {
-                let quo = if duo < 0 {
-                    $iX::MIN
-                } else if duo == 0 {
-                    0
-                } else {
-                    $iX::MAX
-                };
-                return ($zero_div_fn(quo), duo);
-            }
-
-            // There is a way of doing this without any branches, but requires too many extra
-            // operations to be faster.
-            /*
-            let duo_s = duo >> ($n - 1);
-            let div_s = div >> ($n - 1);
-            let duo = (duo ^ duo_s).wrapping_sub(duo_s);
-            let div = (div ^ div_s).wrapping_sub(div_s);
-            let quo_s = duo_s ^ div_s;
-            let rem_s = duo_s;
-            let tmp = $unsigned_name(duo as $uX, div as $uX);
-            (
-                ((tmp.0 as $iX) ^ quo_s).wrapping_sub(quo_s),
-                ((tmp.1 as $iX) ^ rem_s).wrapping_sub(rem_s),
-            )
-            */
-            // this is problematic because LLVM likes to inline 4 times over
-            /*
-            match (duo < 0, div < 0) {
-                (false, false) => {
-                    let t = $unsigned_name(duo as $uX, div as $uX);
-                    (t.0 as $iX, t.1 as $iX)
-                },
-                (true, false) => {
-                    let t = $unsigned_name(duo.wrapping_neg() as $uX, div as $uX);
-                    ((t.0 as $iX).wrapping_neg(), (t.1 as $iX).wrapping_neg())
-                },
-                (false, true) => {
-                    let t = $unsigned_name(duo as $uX, div.wrapping_neg() as $uX);
-                    ((t.0 as $iX).wrapping_neg(), t.1 as $iX)
-                },
-                (true, true) => {
-                    let t = $unsigned_name(duo.wrapping_neg() as $uX, div.wrapping_neg() as $uX);
-                    (t.0 as $iX, (t.1 as $iX).wrapping_neg())
-                },
-            }
-            */
-            // this retains the ability of LLVM to eliminate branches
-            let duo_neg = duo < 0;
-            let div_neg = div < 0;
-            let mut duo = duo;
-            let mut div = div;
-            if duo_neg {
-                duo = duo.wrapping_neg();
-            }
-            if div_neg {
-                div = div.wrapping_neg();
-            }
-            let t = $unsigned_name(duo as $uX, div as $uX);
-            let mut quo = t.0 as $iX;
-            let mut rem = t.1 as $iX;
-            if duo_neg {
-                rem = rem.wrapping_neg();
-            }
-            if duo_neg != div_neg {
-                quo = quo.wrapping_neg();
-            }
-            (quo, rem)
         }
     };
 }
@@ -724,7 +643,11 @@ pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div
         // precondition for `duo` and `div` being nonzero, and catch most `div > duo` cases
         if (div_nsd == 0) || (div_nsd > duo_nsd) {
             // saturate when dividing nonzero `duo` by zero
-            let fill = if (div_nsd == 0) && (duo_nsd != 0) { u8::MAX } else { 0 };
+            let fill = if (div_nsd == 0) && (duo_nsd != 0) {
+                u8::MAX
+            } else {
+                0
+            };
             let len = duo.len() as u8;
             let mut i = 0u8;
             loop {
@@ -801,26 +724,20 @@ pub unsafe fn slice_single_shift_binary_long(rem: &mut [u8], duo: &mut [u8], div
 #[macro_export]
 macro_rules! impl_single_shift_binary_long {
     (
-        $unsigned_name:ident, // name of the unsigned division function
-        $signed_name:ident, // name of the signed division function
+        $(#[$attr:meta])*
+        $fn:ident, // name of the unsigned division function
         $zero_div_fn:ident, // function called with saturating quotient for division by zero
         $slice_single_shift_binary_long:ident, // common slice based division function
-        $n:tt, // the number of bits in a $iX or $uX
-        $uX:ident, // unsigned integer type for the inputs and outputs of `$unsigned_name`
-        $iX:ident, // signed integer type for the inputs and outputs of `$signed_name`
-        $($unsigned_attr:meta),*; // attributes for the unsigned function
-        $($signed_attr:meta),* // attributes for the signed function
+        $uX:ident, // unsigned integer type for the inputs and outputs of `$fn`
     ) => {
         /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
         /// tuple.
-        $(
-            #[$unsigned_attr]
-        )*
-        pub fn $unsigned_name(duo: $uX, div: $uX) -> ($uX, $uX) {
+        $(#[$attr])*
+        pub fn $fn(duo: $uX, div: $uX) -> ($uX, $uX) {
             const {
-                assert!($n <= 128);
+                assert!($uX::BITS <= 128);
             }
-            let mut rem = [0; $n / 8];
+            let mut rem = [0; ($uX::BITS as usize) / 8];
             let mut duo = duo.to_le_bytes();
             let div = div.to_le_bytes();
             // Safety: We are under the 31 byte limit, and the slices are all of equal length and
@@ -837,44 +754,5 @@ macro_rules! impl_single_shift_binary_long {
                 $uX::from_le_bytes(rem),
             )
         }
-
-        /// Computes the quotient and remainder of `duo` divided by `div` and returns them as a
-        /// tuple.
-        $(
-            #[$signed_attr]
-        )*
-        pub fn $signed_name(duo: $iX, div: $iX) -> ($iX, $iX) {
-            if div == 0 {
-                let quo = if duo < 0 {
-                    $iX::MIN
-                } else if duo == 0 {
-                    0
-                } else {
-                    $iX::MAX
-                };
-                return ($zero_div_fn(quo), duo);
-            }
-
-            let duo_neg = duo < 0;
-            let div_neg = div < 0;
-            let mut duo = duo;
-            let mut div = div;
-            if duo_neg {
-                duo = duo.wrapping_neg();
-            }
-            if div_neg {
-                div = div.wrapping_neg();
-            }
-            let t = $unsigned_name(duo as $uX, div as $uX);
-            let mut quo = t.0 as $iX;
-            let mut rem = t.1 as $iX;
-            if duo_neg {
-                rem = rem.wrapping_neg();
-            }
-            if duo_neg != div_neg {
-                quo = quo.wrapping_neg();
-            }
-            (quo, rem)
-        }
-    }
+    };
 }
