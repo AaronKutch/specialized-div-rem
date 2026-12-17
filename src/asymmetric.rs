@@ -1,4 +1,4 @@
-/// Creates unsigned and signed division functions optimized for dividing integers with the same
+/// Creates an unsigned division function optimized for dividing integers with the same
 /// bitwidth as the largest operand in an asymmetrically sized division. For example, x86-64 has an
 /// assembly instruction that can divide a 128 bit integer by a 64 bit integer if the quotient fits
 /// in 64 bits. The 128 bit version of this algorithm would use that fast hardware division to
@@ -65,7 +65,7 @@ macro_rules! impl_asymmetric {
                 quo += 1;
                 rem -= div;
             }
-            return (quo as $uD, rem)
+            return (quo as $uD, rem);
         }
     };
 }

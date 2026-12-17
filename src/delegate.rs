@@ -1,4 +1,4 @@
-/// Creates unsigned and signed division functions that use a combination of hardware division and
+/// Creates an unsigned division function that uses a combination of hardware division and
 /// binary long division to divide integers larger than what hardware division by itself can do.
 /// This function is intended for microarchitectures that have division hardware, but not fast
 /// enough multiplication hardware for `impl_trifecta` to be faster.
