@@ -17,6 +17,7 @@ use specialized_div_rem::{
     u128_div_rem_trifecta,
     u128_div_rem_asymmetric,
     u128_div_asymmetric,
+    i128_div_rem_delegate,
     i64_div_rem_trifecta,
     i8_div_rem_binary_long
 };
@@ -63,7 +64,8 @@ test!(
     u128,
     i128,
     div_rem_delegate_128,
-    u128_div_rem_delegate;
+    u128_div_rem_delegate,
+    i128_div_rem_delegate;
     div_rem_trifecta_128,
     u128_div_rem_trifecta;
     div_rem_asymmetric_128,

@@ -288,6 +288,14 @@ impl_delegate!(
     u128,
     i128,
 );
+impl_signed!(
+    #[inline]
+    i128_div_rem_delegate,
+    u128_div_rem_delegate,
+    zero_div_fn,
+    u128,
+    i128,
+);
 impl_trifecta!(
     #[inline(never)]
     u128_div_rem_trifecta,

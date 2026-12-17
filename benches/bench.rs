@@ -20,6 +20,9 @@ pub fn i64_div_rem_std(duo: i64, div: i64) -> (i64, i64) {
 pub fn u128_div_rem_std(duo: u128, div: u128) -> (u128, u128) {
     (duo / div, duo % div)
 }
+pub fn i128_div_rem_std(duo: i128, div: i128) -> (i128, i128) {
+    (duo / div, duo % div)
+}
 
 /// This macro can create multiple benchmarking functions. Two masks are applied to `duo` and `div`
 /// for testing different ranges of integers.
@@ -40,7 +43,7 @@ macro_rules! bencher {
             fn $test_name(bencher: &mut Bencher) {
                 let mut rng = StarRng::new(0);
                 bencher.iter(|| {
-                    let n = $ty::MAX.count_ones();
+                    let n = $ty::BITS;
                     // always clears the sign bit of signed types, but we negate them randomly below
                     let mut lhs = rng.random::<$ty>() & ($ty::MAX >> (n - $arg0_sb));
                     let mut rhs = rng.random::<$ty>() & ($ty::MAX >> (n - $arg1_sb));
@@ -107,7 +110,7 @@ bencher!(
     u32_div_rem_32_16_single_shift_binary_long;
 );
 
-bencher!( // signed division
+bencher!(
     i64,
     64,
     32,
@@ -189,6 +192,15 @@ bencher!(
     u128_div_rem_96_32_trifecta;
 );
 
+bencher!(
+    i128,
+    128,
+    64,
+    i128_div_rem_std,
+    i128_div_rem_128_64_std;
+    i128_div_rem_delegate,
+    i128_div_rem_128_64_delegate;
+);
 bencher!(
     u128,
     128,

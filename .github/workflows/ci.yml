@@ -25,6 +25,7 @@ jobs:
           cargo t
           cargo test --no-default-features --features implement,std
           cargo t --release
+          cargo t --release --features no_lz
           cargo test --benches
           cargo doc --no-deps
 
