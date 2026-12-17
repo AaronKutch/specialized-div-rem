@@ -5,11 +5,12 @@ fn zero_div_fn<T>(quo: T) -> T {
     quo
 }
 
-fn u16_by_u16_div_rem(duo: u16, div: u16) -> (u16, u16) {
+// marked unsafe just to match with what `compiler-builtins` ends up doing
+unsafe fn u16_by_u16_div_rem(duo: u16, div: u16) -> (u16, u16) {
     (duo / div, duo % div)
 }
 
-fn u32_by_u32_div_rem(duo: u32, div: u32) -> (u32, u32) {
+unsafe fn u32_by_u32_div_rem(duo: u32, div: u32) -> (u32, u32) {
     (duo / div, duo % div)
 }
 
@@ -47,7 +48,7 @@ unsafe fn u64_by_u32_div_rem(duo: u64, div: u32) -> (u32, u32) {
     (quo, rem)
 }
 
-fn u64_by_u64_div_rem(duo: u64, div: u64) -> (u64, u64) {
+unsafe fn u64_by_u64_div_rem(duo: u64, div: u64) -> (u64, u64) {
     (duo / div, duo % div)
 }
 

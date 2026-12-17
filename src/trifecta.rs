@@ -59,7 +59,7 @@ macro_rules! impl_trifecta {
             if duo_lz >= n {
                 // `duo < 2^n` so it will fit in a $uX. `div` will also fit in a $uX (because of the
                 // `div_lz <= duo_lz` branch) so no numerical error.
-                let (quo, rem) = $half_division(duo as $uX, div as $uX);
+                let (quo, rem) = unsafe { $half_division(duo as $uX, div as $uX) };
                 return (quo as $uD, rem as $uD);
             }
 
@@ -78,13 +78,13 @@ macro_rules! impl_trifecta {
 
                 let duo_hi = (duo >> n) as $uX;
                 let div_0 = div as $uH as $uX;
-                let (quo_hi, rem_3) = $half_division(duo_hi, div_0);
+                let (quo_hi, rem_3) = unsafe { $half_division(duo_hi, div_0) };
 
                 let duo_mid = ((duo >> n_h) as $uH as $uX) | (rem_3 << n_h);
-                let (quo_1, rem_2) = $half_division(duo_mid, div_0);
+                let (quo_1, rem_2) = unsafe { $half_division(duo_mid, div_0) };
 
                 let duo_lo = (duo as $uH as $uX) | (rem_2 << n_h);
-                let (quo_0, rem_1) = $half_division(duo_lo, div_0);
+                let (quo_0, rem_1) = unsafe { $half_division(duo_lo, div_0) };
 
                 return (
                     (quo_0 as $uD) | ((quo_1 as $uD) << n_h) | ((quo_hi as $uD) << n),
@@ -198,7 +198,7 @@ macro_rules! impl_trifecta {
                 let shift = n - duo_lz;
                 let duo_sig_n = (duo >> shift) as $uX;
                 let div_sig_n = (div >> shift) as $uX;
-                let quo = $half_division(duo_sig_n, div_sig_n).0;
+                let quo = unsafe { $half_division(duo_sig_n, div_sig_n).0 };
 
                 // The larger `quo` value can overflow `$uD` in the right circumstances. This is a
                 // `$uX` by `$uD` multiplication with overflow checking.
@@ -318,7 +318,7 @@ macro_rules! impl_trifecta {
                 // than `n_h`, so the comparison is `<=` here.
                 if div_extra <= duo_extra {
                     // Undersubtracting long division step
-                    let quo_part = $half_division(duo_sig_n, div_sig_n_h_add1).0 as $uD;
+                    let quo_part = unsafe { $half_division(duo_sig_n, div_sig_n_h_add1).0 as $uD };
                     let extra_shl = duo_extra - div_extra;
 
                     // Addition to the quotient.
@@ -331,7 +331,7 @@ macro_rules! impl_trifecta {
                     let shift = n - duo_lz;
                     let duo_sig_n = (duo >> shift) as $uX;
                     let div_sig_n = (div >> shift) as $uX;
-                    let quo_part = $half_division(duo_sig_n, div_sig_n).0;
+                    let quo_part = unsafe { $half_division(duo_sig_n, div_sig_n).0 };
                     let div_lo = div as $uX;
                     let div_hi = (div >> n) as $uX;
 
@@ -366,7 +366,7 @@ macro_rules! impl_trifecta {
                 // branches), but it is not worth it to unroll further.
                 if n <= duo_lz {
                     // simple division and addition
-                    let tmp = $half_division(duo as $uX, div as $uX);
+                    let tmp = unsafe { $half_division(duo as $uX, div as $uX) };
                     return (quo + (tmp.0 as $uD), tmp.1 as $uD);
                 }
             }

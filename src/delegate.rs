@@ -43,7 +43,7 @@ macro_rules! impl_delegate {
                 }
                 (false, true, true) => {
                     // delegate to smaller division
-                    let tmp = $half_division(duo_lo, div_lo);
+                    let tmp = unsafe { $half_division(duo_lo, div_lo) };
                     return (tmp.0 as $uD, tmp.1 as $uD);
                 }
                 (false, true, false) => {
@@ -91,7 +91,7 @@ macro_rules! impl_delegate {
                                 if duo_hi == 0 {
                                     // Delegate to get the rest of the quotient. Note that the
                                     // `div_lo` here is the original unshifted `div`.
-                                    let tmp = $half_division(duo as $uX, div_lo);
+                                    let tmp = unsafe { $half_division(duo as $uX, div_lo) };
                                     return ((quo_lo | tmp.0) as $uD, tmp.1 as $uD);
                                 }
                             }
@@ -100,7 +100,7 @@ macro_rules! impl_delegate {
                         }
                     } else if duo_hi == div_lo {
                         // `quo_hi == 1`. This branch is cheap and helps with edge cases.
-                        let tmp = $half_division(duo as $uX, div as $uX);
+                        let tmp = unsafe { $half_division(duo as $uX, div as $uX) };
                         return ((1 << n) | (tmp.0 as $uD), tmp.1 as $uD);
                     } else {
                         // `div_lo < duo_hi`
@@ -108,13 +108,13 @@ macro_rules! impl_delegate {
                         if (div_lo >> n_h) == 0 {
                             // Short division of $uD by a $uH, using $uX by $uX division
                             let div_0 = div_lo as $uH as $uX;
-                            let (quo_hi, rem_3) = $half_division(duo_hi, div_0);
+                            let (quo_hi, rem_3) = unsafe { $half_division(duo_hi, div_0) };
 
                             let duo_mid = ((duo >> n_h) as $uH as $uX) | (rem_3 << n_h);
-                            let (quo_1, rem_2) = $half_division(duo_mid, div_0);
+                            let (quo_1, rem_2) = unsafe { $half_division(duo_mid, div_0) };
 
                             let duo_lo = (duo as $uH as $uX) | (rem_2 << n_h);
-                            let (quo_0, rem_1) = $half_division(duo_lo, div_0);
+                            let (quo_0, rem_1) = unsafe { $half_division(duo_lo, div_0) };
 
                             return (
                                 (quo_0 as $uD) | ((quo_1 as $uD) << n_h) | ((quo_hi as $uD) << n),
@@ -126,7 +126,7 @@ macro_rules! impl_delegate {
                         // part, specialized 3 variable binary long division in the middle, and
                         // another half division for the lo part.
                         let duo_lo = duo as $uX;
-                        let tmp = $half_division(duo_hi, div_lo);
+                        let tmp = unsafe { $half_division(duo_hi, div_lo) };
                         let quo_hi = tmp.0;
                         let mut duo = (duo_lo as $uD) | ((tmp.1 as $uD) << n);
                         // This check is required to avoid breaking the long division below.
@@ -148,7 +148,7 @@ macro_rules! impl_delegate {
                                 if duo_hi == 0 {
                                     // Delegate to get the rest of the quotient. Note that the
                                     // `div_lo` here is the original unshifted `div`.
-                                    let tmp = $half_division(duo as $uX, div_lo);
+                                    let tmp = unsafe { $half_division(duo as $uX, div_lo) };
                                     return (
                                         (tmp.0) as $uD | (quo_lo as $uD) | ((quo_hi as $uD) << n),
                                         tmp.1 as $uD,

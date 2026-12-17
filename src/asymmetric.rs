@@ -36,7 +36,7 @@ macro_rules! impl_asymmetric {
                     return (quo as $uD, rem as $uD);
                 } else {
                     // Short division using the $uD by $uX division
-                    let (quo_hi, rem_hi) = $half_division(duo_hi, div_lo);
+                    let (quo_hi, rem_hi) = unsafe { $half_division(duo_hi, div_lo) };
                     let tmp = unsafe {
                         $asymmetric_division((duo_lo as $uD) | ((rem_hi as $uD) << n), div_lo)
                     };
